@@ -1,0 +1,14 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+*.egg-info/
+
+# uv 构建与开发环境
+skills/study/study/tool/studykit/dist/
+skills/study/study/tool/studykit/.venv/
+
+# 本地杂项
+.tmp/
+.claude/settings.local.json

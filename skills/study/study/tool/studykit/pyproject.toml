@@ -1,0 +1,30 @@
+[project]
+name = "studykit"
+version = "0.3.0"
+description = "学习套件(study + study-*)的命令行工具:书籍 PDF/EPUB 分章提取与原书页面渲染、网页正文快照、源码仓库钉版本读代码与引用核对、卡片校验、间隔复习调度、进度状态迁移。"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    # PDF:PDFium(Chromium 的 PDF 引擎)的逐字坐标与页面渲染。锁在实测过的大版本内:
+    # 提取结果要可复现,升级大版本前重跑 `studykit selftest` 和提取回归
+    "pypdfium2>=5.15,<6",
+    "pillow>=12,<14",              # 渲染页面存 PNG
+    "ebooklib>=0.21,<1",           # EPUB 包结构、spine、目录
+    "markdownify>=1.2,<2",         # HTML → Markdown(EPUB 正文)
+    "beautifulsoup4>=4.12,<5",     # HTML 预处理(隐藏元素、页码标记、代码行号栏)
+    "markdown-it-py>=3,<5",        # Markdown 分块(小节、代码块、注释)
+    "trafilatura>=2.0,<3",         # 网页正文与元数据抽取
+    "requests[socks]>=2.32,<3",    # 抓网页和图片(支持系统代理)
+    "gitpython>=3.1,<4",           # 读源码仓库(钉住提交读文件、搜索、历史、克隆)
+    "fsrs>=6,<7",                  # 间隔复习调度(FSRS,Anki 默认算法)
+]
+
+[project.scripts]
+studykit = "studykit.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["uv_build>=0.8,<1"]
+build-backend = "uv_build"
