@@ -13,5 +13,5 @@ studykit 源码放在 `skills/study/study/tool/studykit/`，随技能组复制�
 
 - 源码即安装内容，不再违反"技能组 = 安装的最小整体单位"。
 - 首次安装和升级多一次本地构建，需要联网下载构建后端 `uv_build`（依赖本来就要联网下载）。
-- `install.py` 复制时忽略 `.venv`、`dist`、`__pycache__` 等开发产物；`check` 读 `pyproject.toml` 判断源码是否齐全。
+- 开发产物（`.venv`、`dist`、`__pycache__`）由 `.gitignore` 排除，安装副本应从 git 克隆复制，不要从开发目录复制。
 - `uv.lock` 只服务开发环境，安装以 `pyproject.toml` 的依赖范围为准。

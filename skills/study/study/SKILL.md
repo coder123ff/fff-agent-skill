@@ -112,4 +112,4 @@ compatibility: 需要文件读写与命令执行能力,以及 uv(用来安装随
 - `studykit` 命令不存在,或报 `uv trampoline failed to canonicalize script path`(安装损坏):调用 `study-setup action=tool` 重装。不要自己在系统临时目录建虚拟环境绕过。
 - 后台任务、隔离子 agent 运行期间不要重装或升级 `studykit`:安装会短暂删除可执行文件,正在运行的调用会失败。等它们结束后再装。
 - 找不到某份资料的状态文件:说明该资料可能未导入,建议走导入流程。
-- 找不到内部技能(`<skill-dir>/../study-*` 不存在)或类型档案:说明套件安装不完整,建议用户按 `<skill-dir>/references/install.md` 重新安装。
+- 找不到内部技能(`<skill-dir>/../study-*` 不存在)或类型档案:说明套件安装不完整,建议用户把全部 `study*` 技能目录复制到同一个技能目录下重新安装(见技能仓库 README)。

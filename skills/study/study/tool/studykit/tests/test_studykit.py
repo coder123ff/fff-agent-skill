@@ -232,7 +232,6 @@ def test_sources_new_and_legacy_layout(tmp_path):
 
 # ---- 契约一致性:文档、技能、代码三处说法必须一致 ----
 
-import importlib.util
 import re
 from pathlib import Path
 
@@ -241,13 +240,6 @@ from studykit import CONTRACT_VERSION, __version__, common
 STUDY = Path(__file__).resolve().parents[3]  # .../skills/study/study
 SUITE_DIR = STUDY.parent                       # .../skills/study
 CONVENTIONS = (STUDY / "references" / "conventions.md").read_text(encoding="utf-8")
-
-
-def _install_module():
-    spec = importlib.util.spec_from_file_location("study_install", STUDY / "scripts" / "install.py")
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
 
 
 def test_version_files_agree():
@@ -283,13 +275,6 @@ def test_type_profiles_have_required_sections():
         titles = [h.strip() for h in re.findall(r"^##\s+(.+)$", text, re.M)]
         missing = [s for s in required if not any(h.startswith(s) for h in titles)]
         assert not missing, f"{t}.md 缺少小节 {missing}"
-
-
-def test_install_suite_matches_directories():
-    mod = _install_module()
-    on_disk = sorted(p.name for p in SUITE_DIR.iterdir() if (p / "SKILL.md").is_file())
-    assert sorted(mod.SUITE) == on_disk
-    assert mod.check_dir(SUITE_DIR) == []
 
 
 def test_fork_skills_listed_in_entry_match_frontmatter():
