@@ -27,7 +27,7 @@ background: false
 - "一句话总结"和"我的理解"**必须保持占位** `> [待用户填写]`,由调用者让用户先写。
 - "易错点"来自测验错题和讲解卡点。还没有测验或讲解记录时(`quizzes/<单元>.md` 和 `sessions/` 里都没有本单元的记录),这一节只写一句"尚未测验,暂无易错点",不要凭材料自行编造易错点。
 
-### 2. 永久笔记 `<src>/notes/permanent/<kebab-case-slug>.md`,每个单元 3 到 8 条
+### 2. 永久笔记 `<src>/notes/permanent/<kebab-case-slug>.md`,每个单元最多 8 条(不设下限,宁缺毋滥)
 ```
 ---
 id: <资料名>-<slug>

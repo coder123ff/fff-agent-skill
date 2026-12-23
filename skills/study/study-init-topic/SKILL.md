@@ -23,7 +23,7 @@ compatibility: 需要命令行工具 studykit(由 study-setup 用 uv 安装)。
 ## 步骤(新建)
 
 1. `<src>/_meta/source.md` 已存在则停止并汇报。列出工作区根和 `materials/` 各类型目录的直接子目录,记为基线(收尾用)。
-2. **拆子问题**:把 `question` 拆成 3 到 8 个子问题,每个子问题一个单元。顺序是先概念后实现、先共识后分歧,最后一个单元通常是"综合与取舍"。
+2. **拆子问题**:按问题本身的复杂度把 `question` 拆成 1 到 8 个子问题,每个子问题一个单元;只有一个子问题也正常,不硬拆。顺序是先概念后实现、先共识后分歧,最后一个单元通常是"综合与取舍"。
 3. **找材料**:`studykit sources` 列出全部资料。先读每份资料的 `_meta/source.md`(`goal`)、`outline.md`、`glossary.md`(repo 另读 `map.md`)判断相关性。**大纲和地图只说明资料自己关心什么,不代表某个机制和专题无关**:资料的目标与专题不同,但其中某个机制能作对照或反例时同样可用,所以每份资料至少用关键词搜一次(如 `studykit repo grep --source <资料> -i --pattern "circuit|breaker"`),不能只凭大纲就排除。
    再到具体位置确认(每个位置都要实际读到):
    - book:`studykit sections --source <资料> --unit chNN` 找小节和页码;

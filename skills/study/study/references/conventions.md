@@ -224,9 +224,9 @@ Mermaid 用于结构性内容(概念关系、流程因果、调用时序、时�
 | `language` | 中文 | 所有技能 |
 | `interaction` | balanced(可选 interactive / lecture-first) | `study-preview`、讲解技能 |
 | `daily_minutes` | 30 | `study`(建议单次学习量) |
-| `quiz_questions` | 10 | `study-quiz`(各类型按档案的比例缩放) |
+| `quiz_questions` | 10 | `study-quiz`(单次题量上限;实际题量按核心概念数定,不是固定题量) |
 | `quiz_pass_percent` | 80 | `study-quiz` |
-| `cards_per_unit` | 10-25 | `study-cards`(各类型按档案调整) |
+| `cards_per_unit` | 10-25 | `study-cards`(参考上限,实际按内容,宁缺毋滥;各类型按档案调整上限) |
 | `review_session_size` | 20 | `study-review` |
 | `repo_library` | 空 | `study`、`study-init-repo`(本机源码库目录,逗号分隔) |
 
