@@ -1,9 +1,11 @@
-"""在临时目录里造一个小工作区,把所有子命令跑一遍:一本 PDF 书、一本 EPUB 书、一个网页合集(本地 HTML,
-不联网)、一个 git 仓库和一个归档快照(没装 git 时跳过 git 部分)。
+"""Build a small workspace in a temp directory and run every subcommand once: a PDF book, an EPUB book, a web
+collection (local HTML, no network), a git repository and an archive snapshot (git parts are skipped when git is not
+installed).
 
   studykit selftest
 
-安装或升级后运行;全部通过时退出码 0,否则打印失败项并以 1 结束。不读写真实工作区。
+Run after installing or upgrading; exits 0 when everything passes, otherwise prints failures and exits 1. Never reads
+or writes a real workspace.
 """
 from __future__ import annotations
 
@@ -91,10 +93,10 @@ def _epub(path: Path, png: bytes) -> None:
 
 
 NEW = "- stability: 0\n- difficulty: 0\n- reps: 0\n- lapses: 0\n- last_review: -\n"
-CARD = ("# ch01 卡片:演示\n\n## card ch01-001\n- type: basic\n- source: 第1章 p.1\n- due: 2000-01-01\n" + NEW
-        + "\n**Q:** 问题\n**A:** 答案\n")
-UCARD = ("# u01 卡片:演示\n\n## card u01-001\n- type: cloze\n- source: u01 src/demo/core.py:2@{rev}\n- due: 2000-01-01\n"
-         + NEW + "\n**Q:** 计数在 {{{{c1::inc}}}} 里加一\n**A:** \n")
+CARD = ("# ch01 Cards: demo\n\n## card ch01-001\n- type: basic\n- source: Chapter 1 p.1\n- due: 2000-01-01\n" + NEW
+        + "\n**Q:** question\n**A:** answer\n")
+UCARD = ("# u01 Cards: demo\n\n## card u01-001\n- type: cloze\n- source: u01 src/demo/core.py:2@{rev}\n- due: 2000-01-01\n"
+         + NEW + "\n**Q:** increment {{{{c1::inc}}}} by one\n**A:** \n")
 
 WECHAT = """<html><head><meta charset="utf-8"><meta property="og:title" content="演示文章">
 <meta property="og:site_name" content="演示号"></head><body>
@@ -115,7 +117,8 @@ WECHAT = """<html><head><meta charset="utf-8"><meta property="og:title" content=
 
 
 def make_git_repo(path: Path) -> str | None:
-    """用 GitPython 建一个只有一次提交的测试仓库。直接写对象库,不触发钩子、不签名、不读用户的 git 身份配置。"""
+    """Create a one-commit test repository with GitPython. Writes the object database directly so hooks are not
+    triggered, commits are not signed, and the user's git identity config is not read."""
     os.environ.setdefault("GIT_PYTHON_REFRESH", "quiet")
     import git
 
@@ -141,7 +144,8 @@ def cmd_selftest(_args):
     failures, skipped = [], []
 
     def run(*argv, ok=0):
-        """在本进程里跑一条子命令(工作目录是临时工作区),返回 stdout;退出码不符时记为失败。"""
+        """Run one subcommand in-process (working directory is the temp workspace) and return stdout; a mismatched
+        exit code is recorded as a failure."""
         from .cli import main
 
         out, err, code = io.StringIO(), io.StringIO(), 0
@@ -158,7 +162,7 @@ def cmd_selftest(_args):
                 traceback.print_exc()
                 code = 1
         if code != ok:
-            failures.append(f"studykit {' '.join(argv)} → 退出码 {code}\n{out.getvalue()}{err.getvalue()}")
+            failures.append(f"studykit {' '.join(argv)} -> exit code {code}\n{out.getvalue()}{err.getvalue()}")
         return out.getvalue()
 
     def expect(cond, what):
@@ -185,45 +189,45 @@ def cmd_selftest(_args):
         (pbook / "_meta" / "extract_spec.json").write_text(json.dumps(spec), encoding="utf-8")
 
         env = js(run("env"))
-        expect(env.get("pdf_extract_ready") is True, "env: pdf_extract_ready 不为 true")
-        expect(len(run("today").strip()) == 10, "today: 输出不是 YYYY-MM-DD")
+        expect(env.get("pdf_extract_ready") is True, "env: pdf_extract_ready is not true")
+        expect(len(run("today").strip()) == 10, "today: output is not YYYY-MM-DD")
         made = Path(run("tmpdir").strip())
-        expect(made.is_dir(), "tmpdir: 没有建出目录")
+        expect(made.is_dir(), "tmpdir: directory was not created")
         run("tmpdir", "--remove", str(made))
-        expect(not made.exists(), "tmpdir --remove: 目录还在")
-        run("tmpdir", "--remove", str(tmp), ok=1)  # 不是 tmpdir 建的目录,必须拒绝
+        expect(not made.exists(), "tmpdir --remove: directory still exists")
+        run("tmpdir", "--remove", str(tmp), ok=1)  # not created by tmpdir; must refuse
 
-        # ---- book:PDF ----
-        expect(js(run("pdf", "textlayer", str(pdf))).get("pages") == 2, "pdf textlayer: 页数不对")
+        # ---- book: PDF ----
+        expect(js(run("pdf", "textlayer", str(pdf))).get("pages") == 2, "pdf textlayer: wrong page count")
         hits = js(run("pdf", "find", "--pdf", str(pdf), "--pattern", "^Chapter")).get("hits", [])
-        expect([h["pdf_page"] for h in hits] == [1], f"pdf find: 应命中第 1 页,实际 {hits}")
+        expect([h["pdf_page"] for h in hits] == [1], f"pdf find: should hit page 1, got {hits}")
         run("pdf", "extract", "--pdf", str(pdf), "--out", str(pbook / "_text"), "--spec", str(pbook / "_meta" / "extract_spec.json"))
         md = (pbook / "_text" / "ch01-demo.md").read_text(encoding="utf-8") if (pbook / "_text" / "ch01-demo.md").is_file() else ""
-        expect(re.search(r"def f\(x\):\n {2,}y = x \+ 1\n {2,}return y", md), f"pdf extract: 代码缩进没有保留\n{md}")
-        expect("<!-- p.1 -->" in md and "<!-- p.2 -->" in md, "pdf extract: 缺页码标记")
+        expect(re.search(r"def f\(x\):\n {2,}y = x \+ 1\n {2,}return y", md), f"pdf extract: code indentation was not preserved\n{md}")
+        expect("<!-- p.1 -->" in md and "<!-- p.2 -->" in md, "pdf extract: page markers missing")
         run("figures", "index", "--source", str(pbook))
         idx = (pbook / "_meta" / "figures.md").read_text(encoding="utf-8") if (pbook / "_meta" / "figures.md").is_file() else ""
-        expect("| 代码清单 1.1 |" in idx and "| 图 1.1 |" in idx and "pdf:1" in idx, "figures index: 图表清单不完整")
+        expect("| Listing 1.1 |" in idx and "| Figure 1.1 |" in idx and "pdf:1" in idx, "figures index: figure index is incomplete")
         imgs = js(run("figures", "show", "--source", str(pbook), "--id", "Figure 1.1")).get("images", [])
-        expect(bool(imgs) and Path(imgs[0]).read_bytes()[:8] == b"\x89PNG\r\n\x1a\n", "figures show: 没有生成 PNG")
+        expect(bool(imgs) and Path(imgs[0]).read_bytes()[:8] == b"\x89PNG\r\n\x1a\n", "figures show: no PNG generated")
         rendered = js(run("page", "render", "--source", str(pbook), "--page", "2"))
-        expect(rendered.get("pdf_page") == 2 and len(rendered.get("images", [])) == 1, "page render: 结果不对")
+        expect(rendered.get("pdf_page") == 2 and len(rendered.get("images", [])) == 1, "page render: wrong result")
         secs = js(run("sections", "--source", str(pbook), "--unit", "ch01")).get("sections", [])
-        expect(any(s["title"] == "1.1 Details" for s in secs), f"sections: 没找到小节 1.1,实际 {[s['title'] for s in secs]}")
+        expect(any(s["title"] == "1.1 Details" for s in secs), f"sections: section 1.1 not found, got {[s['title'] for s in secs]}")
 
-        # ---- book:EPUB ----
+        # ---- book: EPUB ----
         epub = ebook / "demo-epub.epub"
         png = _png()
         _epub(epub, png)
-        expect(js(run("epub", "toc", "--epub", str(epub))).get("spine_count") == 1, "epub toc: spine 数不对")
+        expect(js(run("epub", "toc", "--epub", str(epub))).get("spine_count") == 1, "epub toc: wrong spine count")
         espec = tmp / "espec.json"
         espec.write_text(json.dumps({"chapters": [{"slug": "ch01-demo", "title": "第 1 章", "start": 0, "end": 0}]}), encoding="utf-8")
         run("epub", "extract", "--epub", str(epub), "--out", str(ebook / "_text"), "--spec", str(espec))
         run("figures", "index", "--source", str(ebook))
-        eimgs = js(run("figures", "show", "--source", str(ebook), "--id", "图1.1")).get("images", [])
-        expect(bool(eimgs) and Path(eimgs[0]).read_bytes() == png, "figures show(EPUB): 没取出原图")
+        eimgs = js(run("figures", "show", "--source", str(ebook), "--id", "Figure 1.1")).get("images", [])
+        expect(bool(eimgs) and Path(eimgs[0]).read_bytes() == png, "figures show (EPUB): original image not extracted")
 
-        # ---- web:本地 HTML,不联网 ----
+        # ---- web: local HTML, no network ----
         wsrc = tmp / "materials" / "web" / "demo-web"
         (wsrc / "_meta").mkdir(parents=True)
         (wsrc / "_meta" / "source.md").write_text(source_md("演示合集", "web"), encoding="utf-8")
@@ -233,62 +237,62 @@ def cmd_selftest(_args):
                      "--html", str(page), "--url", "https://mp.example.com/s/abc"))
         snap = (wsrc / "_text" / "u01-demo.md")
         text = snap.read_text(encoding="utf-8") if snap.is_file() else ""
-        expect(text.startswith("# 演示文章") and "<!-- published: 2023-11-14 -->" in text, f"web fetch: 标题或发布日期不对 {rep}")
-        expect("## 一、背景" in text and "`put`" in text, "web fetch: 小节标题或行内代码丢失")
-        expect("```\ndef put(k, v):\n    table[k] = v\n```" in text, f"web fetch: 代码块不对(行号栏没去掉或缩进丢失)\n{text}")
-        expect("![结构图](https://img.example.com/a.png)" in text, "web fetch: 懒加载图片没取到")
-        expect("导航" not in text and "评论区" not in text, "web fetch: 混入了导航或评论")
-        expect("[官方文档](https://docs.example.com/x)" in text, "web fetch: 外链丢失")
+        expect(text.startswith("# 演示文章") and "<!-- published: 2023-11-14 -->" in text, f"web fetch: wrong title or publish date {rep}")
+        expect("## 一、背景" in text and "`put`" in text, "web fetch: section headings or inline code lost")
+        expect("```\ndef put(k, v):\n    table[k] = v\n```" in text, f"web fetch: wrong code block (line-number gutter not removed or indentation lost)\n{text}")
+        expect("![结构图](https://img.example.com/a.png)" in text, "web fetch: lazy-loaded image not captured")
+        expect("导航" not in text and "评论区" not in text, "web fetch: navigation or comments leaked into the snapshot")
+        expect("[官方文档](https://docs.example.com/x)" in text, "web fetch: external link lost")
         run("web", "fetch", "--source", "demo-web", "--unit", "u01", "--slug", "again", "--html", str(page), ok=1)
         wsecs = js(run("sections", "--source", "demo-web", "--unit", "u01")).get("sections", [])
-        expect([s["title"] for s in wsecs] == ["一、背景", "二、代码"], f"sections(web): 小节不对 {[s['title'] for s in wsecs]}")
+        expect([s["title"] for s in wsecs] == ["一、背景", "二、代码"], f"sections (web): wrong sections {[s['title'] for s in wsecs]}")
         expect(js(run("web", "images", "--source", "demo-web", "--unit", "u01")).get("images", [{}])[0].get("section") == "一、背景",
-               "web images: 图片所在小节不对")
+               "web images: wrong section for image")
 
-        # ---- repo:git 仓库与归档快照 ----
+        # ---- repo: git repository and archive snapshot ----
         rsrc = tmp / "materials" / "repo" / "demo-repo"
         (rsrc / "_meta").mkdir(parents=True)
         rev = None
         try:
             rev = make_git_repo(tmp / "repo-git")
         except Exception as e:  # noqa: BLE001
-            failures.append(f"建测试 git 仓库失败:{e}")
+            failures.append(f"failed to create test git repository: {e}")
         if rev:
             (rsrc / "_meta" / "source.md").write_text(
                 source_md("demo repo", "repo", path=str(tmp / "repo-git"), vcs="git", commit=rev), encoding="utf-8")
             info = js(run("repo", "info", "--repo", str(tmp / "repo-git")))
-            expect(info.get("head") == rev and info.get("files") == 1, f"repo info: 结果不对 {info}")
+            expect(info.get("head") == rev and info.get("files") == 1, f"repo info: wrong result {info}")
             st = js(run("repo", "status", "--source", "demo-repo"))
-            expect(st.get("drift") is False, f"repo status: 不应漂移 {st}")
+            expect(st.get("drift") is False, f"repo status: drift should be false {st}")
             shown = run("repo", "show", "--source", "demo-repo", "--path", "src/demo/core.py", "--lines", "5-6")
-            expect("5 | def dec(x):" in shown and "6 |     return x - 1" in shown, f"repo show: 输出不对\n{shown}")
+            expect("5 | def dec(x):" in shown and "6 |     return x - 1" in shown, f"repo show: wrong output\n{shown}")
             (tmp / "repo-git" / "src" / "demo" / "core.py").write_text("changed\n", encoding="utf-8")
             shown = run("repo", "show", "--source", "demo-repo", "--path", "src/demo/core.py", "--lines", "1")
-            expect("def inc(x):" in shown, "repo show: 应读钉住的提交而不是工作树")
-            expect(js(run("repo", "status", "--source", "demo-repo")).get("dirty_files") == 1, "repo status: 没发现工作树改动")
+            expect("def inc(x):" in shown, "repo show: should read the pinned commit, not the worktree")
+            expect(js(run("repo", "status", "--source", "demo-repo")).get("dirty_files") == 1, "repo status: worktree change not detected")
             ls = run("repo", "ls", "--source", "demo-repo")
-            expect("src/  (1)" in ls and "src/demo/  (1)" in ls, f"repo ls: 输出不对\n{ls}")
+            expect("src/  (1)" in ls and "src/demo/  (1)" in ls, f"repo ls: wrong output\n{ls}")
             g = run("repo", "grep", "--source", "demo-repo", "--pattern", "return x")
-            expect("2 处" in g and "src/demo/core.py:2:" in g, f"repo grep: 结果不对\n{g}")
+            expect("2 matching lines" in g and "src/demo/core.py:2:" in g, f"repo grep: wrong output\n{g}")
             guide = rsrc / "guide.md"
-            guide.write_text("入口 `src/demo/core.py:1-2`,另见 `localhost:8080`。\n", encoding="utf-8")
+            guide.write_text("entry `src/demo/core.py:1-2`, see also `localhost:8080`.\n", encoding="utf-8")
             ok = js(run("repo", "check-refs", "--source", "demo-repo", "--file", str(guide)))
-            expect(ok.get("checked") == 1 and not ok.get("problems"), f"check-refs: 正确引用被判错 {ok}")
+            expect(ok.get("checked") == 1 and not ok.get("problems"), f"check-refs: valid citation rejected {ok}")
             guide.write_text("`src/demo/core.py:9` `core.py:1` `[other] x/y.py:1`\n", encoding="utf-8")
             bad = js(run("repo", "check-refs", "--source", "demo-repo", "--file", str(guide), ok=1))
             errs = [p.get("error", "") for p in bad.get("problems", [])]
-            expect(len(errs) == 2 and "行号超出范围" in errs[0] and "路径不完整" in errs[1] and bad.get("skipped_other_material") == 1,
-                   f"check-refs: 错误引用没查出来 {bad}")
+            expect(len(errs) == 2 and "line number out of range" in errs[0] and "path is incomplete" in errs[1] and bad.get("skipped_other_material") == 1,
+                   f"check-refs: invalid citations not caught {bad}")
             hist = js(run("repo", "history", "--source", "demo-repo", "--path", "src/demo/core.py", "--lines", "1-2"))
-            expect(len(hist.get("commits", [])) == 1, f"repo history: 结果不对 {hist}")
+            expect(len(hist.get("commits", [])) == 1, f"repo history: wrong result {hist}")
             (rsrc / "cards").mkdir()
             ucard = rsrc / "cards" / "u01.md"
             ucard.write_text(UCARD.format(rev=rev[:9]), encoding="utf-8")
             run("cards", "check", str(ucard))
             cref = js(run("repo", "check-refs", "--source", "demo-repo", "--file", str(ucard)))
-            expect(cref.get("checked") == 1 and not cref.get("problems"), f"check-refs(卡片 source 行): {cref}")
+            expect(cref.get("checked") == 1 and not cref.get("problems"), f"check-refs (card source line): {cref}")
         else:
-            skipped.append("git 部分(未安装 git)")
+            skipped.append("git part (git not installed)")
         arch = tmp / "repo-archive"
         (arch / "lib").mkdir(parents=True)
         (arch / "lib" / "a.java").write_text("class A {\n  int x;\n}\n", encoding="utf-8")
@@ -296,15 +300,15 @@ def cmd_selftest(_args):
         (asrc / "_meta").mkdir(parents=True)
         (asrc / "_meta" / "source.md").write_text(source_md("archive", "repo", path=str(arch), vcs="archive", commit="demo-1.0"),
                                                   encoding="utf-8")
-        expect("2 |   int x;" in run("repo", "show", "--source", "demo-archive", "--path", "lib/a.java"), "repo show(归档): 输出不对")
+        expect("2 |   int x;" in run("repo", "show", "--source", "demo-archive", "--path", "lib/a.java"), "repo show (archive): wrong output")
         aguide = asrc / "guide.md"
         aguide.write_text("`lib/a.java:2` `lib/a.java:7`\n", encoding="utf-8")
         expect(len(js(run("repo", "check-refs", "--source", "demo-archive", "--file", str(aguide), ok=1)).get("problems", [])) == 1,
-               "check-refs(归档): 结果不对")
-        expect("lib/a.java:2:" in run("repo", "grep", "--source", "demo-archive", "--pattern", "int x"), "repo grep(归档): 没命中")
-        run("repo", "show", "--source", "demo-archive", "--path", "../x", ok=1)  # 越界路径必须拒绝
+               "check-refs (archive): wrong result")
+        expect("lib/a.java:2:" in run("repo", "grep", "--source", "demo-archive", "--pattern", "int x"), "repo grep (archive): no match")
+        run("repo", "show", "--source", "demo-archive", "--path", "../x", ok=1)  # path escaping the repository must be rejected
 
-        # ---- 卡片与复习 ----
+        # ---- cards and review ----
         (pbook / "cards").mkdir()
         card = pbook / "cards" / "ch01.md"
         card.write_text(CARD, encoding="utf-8")
@@ -314,88 +318,88 @@ def cmd_selftest(_args):
         run("cards", "check", str(broken), ok=1)
         mismatch = pbook / "cards" / "ch02.md"
         mismatch.write_text(CARD, encoding="utf-8")
-        run("cards", "check", str(mismatch), ok=1)  # id 前缀与文件名不一致
+        run("cards", "check", str(mismatch), ok=1)  # id prefix does not match file name
         mismatch.unlink()
         due = js(run("review", "due", "--count"))
-        expect(due.get("due") == (2 if rev else 1), f"review due: 到期数不对 {due}")
+        expect(due.get("due") == (2 if rev else 1), f"review due: wrong due count {due}")
         g = js(run("review", "grade", "--file", "demo-pdf/cards/ch01.md", "--id", "ch01-001", "--grade", "2"))
         expect(g.get("interval", 0) >= 1 and g.get("reps") == 1 and g.get("last_review") == dt.date.today().isoformat(),
-               f"review grade: 调度结果不对 {g}")
-        run("cards", "check", str(card))  # 评分写回后格式仍然合法
+               f"review grade: wrong scheduling result {g}")
+        run("cards", "check", str(card))  # format still valid after grade writes back
         units = js(run("review", "units")).get("units", [])
-        expect({u["unit"] for u in units} == ({"ch01", "u01"} if rev else {"ch01"}), f"review units: 结果不对 {units}")
+        expect({u["unit"] for u in units} == ({"ch01", "u01"} if rev else {"ch01"}), f"review units: wrong result {units}")
         run("review", "queue")
-        expect((pbook / "review" / "queue.md").is_file(), "review queue: 没生成 queue.md")
+        expect((pbook / "review" / "queue.md").is_file(), "review queue: queue.md not generated")
 
-        # ---- 进度表状态迁移 ----
-        table = ("# 学习进度\n\n| 单元 | 标题 | 状态 | 模式 | 测验 | 更新 |\n|---|---|---|---|---|---|\n"
-                 "| ch01 | 演示 | 未开始 |  |  | 2000-01-01 |\n")
+        # ---- progress table transitions ----
+        table = ("# Learning progress\n\n| Unit | Title | Status | Mode | Quiz | Updated |\n|---|---|---|---|---|---|\n"
+                 "| ch01 | Demo | not-started |  |  | 2000-01-01 |\n")
         (pbook / "_meta" / "progress.md").write_text(table, encoding="utf-8")
-        run("progress", "set", "--source", "demo-pdf", "--unit", "ch01", "--status", "预习", "--mode", "explain-first")
-        run("progress", "set", "--source", "demo-pdf", "--unit", "ch01", "--status", "已讲")
-        run("progress", "set", "--source", "demo-pdf", "--unit", "ch01", "--status", "已测", "--quiz", "80%")
-        run("progress", "set", "--source", "demo-pdf", "--unit", "ch01", "--status", "已讲")  # 回退重讲
-        run("progress", "set", "--source", "demo-pdf", "--unit", "ch01", "--status", "已测", "--quiz", "90%")
-        run("progress", "set", "--source", "demo-pdf", "--unit", "ch01", "--status", "已沉淀")
-        run("progress", "set", "--source", "demo-pdf", "--unit", "ch01", "--status", "已复习")
-        run("progress", "set", "--source", "demo-pdf", "--unit", "ch01", "--status", "未开始")  # 回退重学
-        run("progress", "set", "--source", "demo-pdf", "--unit", "ch01", "--status", "已测", ok=1)  # 前跳多步
-        run("progress", "set", "--source", "demo-pdf", "--unit", "ch01", "--status", "已备课", ok=1)  # book 无备课
-        run("progress", "set", "--source", "demo-pdf", "--unit", "ch99", "--status", "预习", ok=1)  # 单元不存在
-        run("progress", "set", "--source", "demo-pdf", "--unit", "ch01", "--status", "学完了", ok=1)  # 非法状态
-        run("progress", "set", "--source", "demo-pdf", "--unit", "ch01", "--status", "跳过")
-        run("progress", "set", "--source", "demo-pdf", "--unit", "ch01", "--status", "预习", ok=1)  # 跳过→预习 拒绝
-        run("progress", "set", "--source", "demo-pdf", "--unit", "ch01", "--status", "未开始")
-        run("progress", "set", "--source", "demo-pdf", "--unit", "ch01", "--status", "已复习", "--force")  # force 修正
+        run("progress", "set", "--source", "demo-pdf", "--unit", "ch01", "--status", "previewed", "--mode", "explain-first")
+        run("progress", "set", "--source", "demo-pdf", "--unit", "ch01", "--status", "taught")
+        run("progress", "set", "--source", "demo-pdf", "--unit", "ch01", "--status", "quizzed", "--quiz", "80%")
+        run("progress", "set", "--source", "demo-pdf", "--unit", "ch01", "--status", "taught")  # roll back to re-teach
+        run("progress", "set", "--source", "demo-pdf", "--unit", "ch01", "--status", "quizzed", "--quiz", "90%")
+        run("progress", "set", "--source", "demo-pdf", "--unit", "ch01", "--status", "consolidated")
+        run("progress", "set", "--source", "demo-pdf", "--unit", "ch01", "--status", "reviewed")
+        run("progress", "set", "--source", "demo-pdf", "--unit", "ch01", "--status", "not-started")  # roll back to relearn
+        run("progress", "set", "--source", "demo-pdf", "--unit", "ch01", "--status", "quizzed", ok=1)  # jump forward several steps
+        run("progress", "set", "--source", "demo-pdf", "--unit", "ch01", "--status", "prepared", ok=1)  # book has no preparation
+        run("progress", "set", "--source", "demo-pdf", "--unit", "ch99", "--status", "previewed", ok=1)  # unknown unit
+        run("progress", "set", "--source", "demo-pdf", "--unit", "ch01", "--status", "finished", ok=1)  # invalid status
+        run("progress", "set", "--source", "demo-pdf", "--unit", "ch01", "--status", "skipped")
+        run("progress", "set", "--source", "demo-pdf", "--unit", "ch01", "--status", "previewed", ok=1)  # skipped → previewed rejected
+        run("progress", "set", "--source", "demo-pdf", "--unit", "ch01", "--status", "not-started")
+        run("progress", "set", "--source", "demo-pdf", "--unit", "ch01", "--status", "reviewed", "--force")  # forced fix
         row = next(l for l in (pbook / "_meta" / "progress.md").read_text(encoding="utf-8").split("\n") if l.startswith("| ch01"))
-        expect("已复习" in row and dt.date.today().isoformat() in row and "90%" in row, f"progress set: 写回不对 {row}")
-        sync = js(run("review", "sync"))  # ch01 卡片间隔不足 21 天,应回退 已沉淀
-        expect(any(c.get("to") == "已沉淀" for c in sync.get("changes", [])), f"review sync: 应回退 已沉淀 {sync}")
+        expect("reviewed" in row and dt.date.today().isoformat() in row and "90%" in row, f"progress set: wrong write-back {row}")
+        sync = js(run("review", "sync"))  # ch01 card interval under 21 days, should roll back to consolidated
+        expect(any(c.get("to") == "consolidated" for c in sync.get("changes", [])), f"review sync: should roll back to consolidated {sync}")
         (pbook / "_meta" / "progress.md").unlink()
         (wsrc / "_meta" / "progress.md").write_text(
-            "# 学习进度\n\n| 单元 | 标题 | 状态 | 模式 | 测验 | 更新 |\n|---|---|---|---|---|---|\n"
-            "| u01 | 演示 | 未开始 |  |  | 2000-01-01 |\n", encoding="utf-8")
-        run("progress", "set", "--source", "demo-web", "--unit", "u01", "--status", "预习")  # web 未开始→预习
-        run("progress", "set", "--source", "demo-web", "--unit", "u01", "--status", "已备课", ok=1)
+            "# Learning progress\n\n| Unit | Title | Status | Mode | Quiz | Updated |\n|---|---|---|---|---|---|\n"
+            "| u01 | Demo | not-started |  |  | 2000-01-01 |\n", encoding="utf-8")
+        run("progress", "set", "--source", "demo-web", "--unit", "u01", "--status", "previewed")  # web not-started → previewed
+        run("progress", "set", "--source", "demo-web", "--unit", "u01", "--status", "prepared", ok=1)
         (wsrc / "_meta" / "progress.md").unlink()
         if rev:
             (rsrc / "_meta" / "progress.md").write_text(
-                "# 学习进度\n\n| 单元 | 标题 | 状态 | 模式 | 测验 | 更新 |\n|---|---|---|---|---|---|\n"
-                "| u00 | 地图 | 未开始 |  |  | 2000-01-01 |\n| u01 | 演示 | 未开始 |  |  | 2000-01-01 |\n",
+                "# Learning progress\n\n| Unit | Title | Status | Mode | Quiz | Updated |\n|---|---|---|---|---|---|\n"
+                "| u00 | Map | not-started |  |  | 2000-01-01 |\n| u01 | Demo | not-started |  |  | 2000-01-01 |\n",
                 encoding="utf-8")
-            run("progress", "set", "--source", "demo-repo", "--unit", "u00", "--status", "预习")  # u00 免备课
-            run("progress", "set", "--source", "demo-repo", "--unit", "u01", "--status", "预习", ok=1)  # repo 需备课
-            run("progress", "set", "--source", "demo-repo", "--unit", "u01", "--status", "已备课")
-            run("progress", "set", "--source", "demo-repo", "--unit", "u01", "--status", "预习")
+            run("progress", "set", "--source", "demo-repo", "--unit", "u00", "--status", "previewed")  # u00 has no preparation
+            run("progress", "set", "--source", "demo-repo", "--unit", "u01", "--status", "previewed", ok=1)  # repo needs preparation
+            run("progress", "set", "--source", "demo-repo", "--unit", "u01", "--status", "prepared")
+            run("progress", "set", "--source", "demo-repo", "--unit", "u01", "--status", "previewed")
             (rsrc / "_meta" / "progress.md").unlink()
 
         srcs = js(run("sources")).get("materials", [])
         expect({(s["material"], s["type"]) for s in srcs} >= {("demo-pdf", "book"), ("demo-web", "web"), ("demo-archive", "repo")},
-               f"sources: 结果不对 {srcs}")
+               f"sources: wrong result {srcs}")
 
-        # ---- 勘误清单 ----
+        # ---- errata listing ----
         (pbook / "_meta" / "errata.md").write_text(
-            "# 勘误表\n\n| id | 位置 | 类型 | 资料说法 | 权威说法 | 来源 | 状态 | 核对日期 |\n"
+            "# Errata\n\n| id | location | kind | material_claim | authority_claim | source | status | checked |\n"
             "|---|---|---|---|---|---|---|---|\n"
-            "| E01 | 第1章 p.1 | 过时 | 旧说法 | 新说法 | 官方文档 | 待核实 | 2000-01-01 |\n"
-            "| E02 | 第1章 p.2 | 错误 | 错说法 | 对说法 | RFC | 已核实 | 2000-01-02 |\n", encoding="utf-8")
-        pending = js(run("errata", "list", "--status", "待核实"))
+            "| E01 | Chapter 1 p.1 | outdated | old claim | new claim | Official docs | unverified | 2000-01-01 |\n"
+            "| E02 | Chapter 1 p.2 | incorrect | wrong claim | right claim | RFC | verified | 2000-01-02 |\n", encoding="utf-8")
+        pending = js(run("errata", "list", "--status", "unverified"))
         expect(len(pending) == 1 and pending[0]["id"] == "E01" and pending[0]["material"] == "demo-pdf",
-               f"errata list: 待核实过滤不对 {pending}")
-        expect(js(run("errata", "list", "--count")).get("count") == 2, "errata list --count: 总数不对")
+               f"errata list: wrong unverified filter {pending}")
+        expect(js(run("errata", "list", "--count")).get("count") == 2, "errata list --count: wrong total")
     finally:
         os.chdir(old_cwd)
         shutil.rmtree(tmp, ignore_errors=True)
 
     if failures:
-        print(f"studykit {__version__} 自检失败 {len(failures)} 项:")
+        print(f"studykit {__version__} selftest failed: {len(failures)} failure(s):")
         for f in failures:
             print("  -", f)
         sys.exit(1)
-    extra = f";跳过:{'、'.join(skipped)}" if skipped else ""
-    print(f"studykit {__version__} 自检通过(PDF/EPUB 提取与渲染、图表清单、网页快照、源码仓库读取与引用核对、"
-          f"小节、卡片校验、复习调度、进度状态迁移{extra})")
+    extra = f"; skipped: {'; '.join(skipped)}" if skipped else ""
+    print(f"studykit {__version__} selftest passed (PDF/EPUB extraction and rendering, figure index, web snapshots, "
+          f"source reading and citation checks, sections, card validation, review scheduling, progress transitions{extra})")
 
 
 def register(sub):
-    sub.add_parser("selftest", help="在临时目录自检全部功能").set_defaults(fn=cmd_selftest)
+    sub.add_parser("selftest", help="self-test all features in a temp directory").set_defaults(fn=cmd_selftest)

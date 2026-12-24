@@ -1,16 +1,18 @@
-"""进度表读写与状态迁移校验。状态写入一律走这里,技能不手改表格。
+"""Progress table reading and state-transition validation. All status writes go through here; skills never edit the
+table by hand.
 
-  studykit progress set --source <资料> --unit <单元> --status <状态> [--mode <模式>] [--quiz <NN%>] [--force]
+  studykit progress set --source <material> --unit <unit> --status <status> [--mode <mode>] [--quiz <NN%>] [--force]
 
-状态链:未开始 → 已备课 → 预习 → 已讲 → 已测 → 已沉淀 → 已复习;另有 跳过。
-迁移规则(与 conventions.md「进度表」一节一致):
-- 前进一步;book/web 和 repo 的 u00 没有备课环节,允许 未开始 → 预习;
-- 回退任意步(重讲、重预习、重新备课等重做场景);
-- 同状态更新(只改 模式/测验 列,如测验未通过保持 已讲);
-- 任何状态 → 跳过;跳过 → 未开始(恢复);跳过 → 其他状态拒绝;
-- --force 跳过迁移校验(仍校验状态取值和单元存在),用于罕见的修正场景。
-更新列自动写今天。写回是原子的(临时文件 + 替换),保留文件原有换行风格。
-`studykit review sync` 用同一套规则同步 已沉淀 ↔ 已复习。
+Status chain: not-started → prepared → previewed → taught → quizzed → consolidated → reviewed; plus skipped.
+Transition rules (matching the "Progress table" section of conventions.md):
+- advance one step; book/web and repo u00 have no preparation step, so not-started → previewed is allowed;
+- roll back any number of steps (redo teaching, preview, preparation, etc.);
+- update columns in the same status (only mode/quiz, e.g. staying taught when a quiz fails);
+- any status → skipped; skipped → not-started (restore); skipped → any other status is rejected;
+- --force skips transition validation (still validates status values and unit existence), for rare fix-up scenarios.
+Updated column is written automatically with today's date. Writes are atomic (temp file + replace) and preserve the
+file's existing newline style.
+`studykit review sync` uses the same rules to sync consolidated ↔ reviewed.
 """
 from __future__ import annotations
 
@@ -23,48 +25,50 @@ from pathlib import Path
 
 from .common import UNIT, emit, find_root, source_dir, source_lookup, source_type
 
-STATES = ["未开始", "已备课", "预习", "已讲", "已测", "已沉淀", "已复习"]
-SKIPPED = "跳过"
+STATES = ["not-started", "prepared", "previewed", "taught", "quizzed", "consolidated", "reviewed"]
+SKIPPED = "skipped"
 MODES = ("explain-first", "ask-first")
-PREP_TYPES = ("repo", "topic")  # 有备课环节的类型
+PREP_TYPES = ("repo", "topic")  # types with a preparation step
 ROW = re.compile(r"^\|([^|]*)\|([^|]*)\|([^|]*)\|([^|]*)\|([^|]*)\|([^|]*)\|\s*$")
 QUIZ = re.compile(r"^\d{1,3}%$")
 
 
 def no_prep(type_: str, unit: str) -> bool:
-    """该单元没有备课环节:book/web 全部,repo 的 u00(仓库地图)。"""
+    """Whether the unit has no preparation step: all book/web units, and repo u00 (repository map)."""
     return type_ not in PREP_TYPES or (type_ == "repo" and unit == "u00")
 
 
 def check_transition(current: str, target: str, type_: str, unit: str) -> str | None:
-    """返回 None 表示允许,否则返回拒绝理由。"""
+    """Return None if allowed, otherwise the rejection reason."""
     if target not in STATES and target != SKIPPED:
-        return f"未知状态 {target!r},取值:{'/'.join(STATES + [SKIPPED])}"
+        return f"unknown status {target!r}; expected one of: {'/'.join(STATES + [SKIPPED])}"
     if current not in STATES and current != SKIPPED:
-        return f"表格里当前状态 {current!r} 不合法,先修正表格"
+        return f"current status {current!r} in the table is invalid; fix the table first"
     if current == target:
-        return None  # 同状态更新(模式/测验列)
-    if target == "已备课" and no_prep(type_, unit):
-        return f"{type_} 的 {unit} 没有备课环节,不能设为 已备课"
+        return None  # same-status update (mode/quiz column)
+    if target == "prepared" and no_prep(type_, unit):
+        return f"{type_} unit {unit} has no preparation step and cannot be set to prepared"
     if target == SKIPPED:
         return None
     if current == SKIPPED:
-        return None if target == "未开始" else "跳过的单元要先恢复为 未开始 再学"
+        return None if target == "not-started" else "restore a skipped unit to not-started before studying it"
     ci, ti = STATES.index(current), STATES.index(target)
     if ti < ci:
-        return None  # 回退重做
+        return None  # roll back to redo
     if ti == ci + 1:
         return None
-    if current == "未开始" and target == "预习" and no_prep(type_, unit):
+    if current == "not-started" and target == "previewed" and no_prep(type_, unit):
         return None
-    return f"不能从 {current} 直接到 {target}(只能前进一步、回退重做,或经用户确认跳过)"
+    return (f"cannot move directly from {current} to {target} (only one step forward, roll back to redo, "
+            f"or skip after user confirmation)")
 
 
 def read_table(src: Path):
-    """读 progress.md,返回 (path, lines, rows)。rows: 单元号 → {idx: 行号, cells: 6 列}。保留 \\r 以便原样写回。"""
+    """Read progress.md and return (path, lines, rows). rows: unit id → {idx: line number, cells: 6 columns}.
+    Preserves \\r so the file can be written back unchanged."""
     path = src / "_meta" / "progress.md"
     if not path.is_file():
-        sys.exit(f"{src.name}/_meta/progress.md 不存在:资料还没导入")
+        sys.exit(f"{src.name}/_meta/progress.md does not exist: the material has not been imported")
     with open(path, encoding="utf-8", newline="") as f:
         lines = f.read().split("\n")
     rows = {}
@@ -75,13 +79,13 @@ def read_table(src: Path):
         cells = [c.strip() for c in m.groups()]
         if UNIT.match(cells[0]):
             if cells[0] in rows:
-                sys.exit(f"{src.name}/_meta/progress.md 里单元 {cells[0]} 有多行,先修正表格")
+                sys.exit(f"unit {cells[0]} appears on multiple rows in {src.name}/_meta/progress.md; fix the table first")
             rows[cells[0]] = {"idx": i, "cells": cells}
     return path, lines, rows
 
 
 def write_table(path: Path, lines: list[str]) -> None:
-    """原子写回,保留原有换行风格。"""
+    """Atomic write-back preserving the original newline style."""
     fd, tmp = tempfile.mkstemp(dir=str(path.parent), suffix=".tmp")
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="") as f:
@@ -97,7 +101,8 @@ def write_table(path: Path, lines: list[str]) -> None:
 
 def set_row(lines: list[str], row: dict, *, status: str | None = None,
             mode: str | None = None, quiz: str | None = None, today: str | None = None) -> dict:
-    """改一行的状态/模式/测验/更新列,返回变更摘要。调用方负责先做迁移校验。"""
+    """Update the status/mode/quiz/updated columns of one row and return a change summary. The caller validates the
+    transition first."""
     cells = row["cells"]
     old = cells[2]
     if status is not None:
@@ -118,22 +123,23 @@ def cmd_set(args):
     src = source_dir(args.source, args.root)
     type_ = source_type(src)
     if not UNIT.match(args.unit):
-        sys.exit(f"单元编号应形如 ch03 或 u03,实际 {args.unit!r}")
+        sys.exit(f"unit id must look like ch03 or u03, got {args.unit!r}")
     if args.status is None and args.mode is None and args.quiz is None:
-        sys.exit("至少给 --status、--mode、--quiz 之一")
+        sys.exit("provide at least one of --status, --mode, or --quiz")
     if args.mode is not None and args.mode not in MODES:
-        sys.exit(f"模式应为 {'/'.join(MODES)},实际 {args.mode!r}")
+        sys.exit(f"mode must be one of {'/'.join(MODES)}, got {args.mode!r}")
     if args.quiz is not None and (not QUIZ.match(args.quiz) or int(args.quiz[:-1]) > 100):
-        sys.exit(f"测验列应为 0% 到 100%,实际 {args.quiz!r}")
+        sys.exit(f"quiz column must be 0% to 100%, got {args.quiz!r}")
     path, lines, rows = read_table(src)
     if args.unit not in rows:
-        sys.exit(f"{src.name}/_meta/progress.md 里没有单元 {args.unit}(现有:{', '.join(sorted(rows)) or '无'})")
+        sys.exit(f"unit {args.unit} not found in {src.name}/_meta/progress.md "
+                 f"(existing: {', '.join(sorted(rows)) or 'none'})")
     row = rows[args.unit]
     current = row["cells"][2]
     if args.status is not None and not args.force:
         why = check_transition(current, args.status, type_, args.unit)
         if why:
-            sys.exit(f"{src.name} {args.unit}: {why}。确属修正场景时加 --force")
+            sys.exit(f"{src.name} {args.unit}: {why}. Add --force only for intentional manual fixes")
     changed = set_row(lines, row, status=args.status, mode=args.mode, quiz=args.quiz)
     write_table(path, lines)
     emit({"material": src.name, **changed,
@@ -141,8 +147,8 @@ def cmd_set(args):
 
 
 def sync_units(root: Path, source_filter: str | None = None, today: str | None = None):
-    """按卡片巩固情况同步 已沉淀 ↔ 已复习(review sync 用)。返回变更列表。"""
-    from .review import unit_views  # 延迟导入,避免循环
+    """Sync consolidated ↔ reviewed from card consolidation status (used by review sync). Returns the change list."""
+    from .review import unit_views  # delayed import to avoid a cycle
 
     changes = []
     for view in unit_views(root, source_filter):
@@ -151,21 +157,21 @@ def sync_units(root: Path, source_filter: str | None = None, today: str | None =
             continue
         src = hits[0]
         if not (src / "_meta" / "progress.md").is_file():
-            continue  # 有卡片但没进度表(导入不完整),跳过
+            continue  # cards exist but progress table is missing (incomplete import)
         path, lines, rows = read_table(src)
         row = rows.get(view["unit"])
         if row is None:
             continue
         current = row["cells"][2]
         target = None
-        if view["consolidated"] and current == "已沉淀":
-            target = "已复习"
-        elif not view["consolidated"] and current == "已复习":
-            target = "已沉淀"
+        if view["consolidated"] and current == "consolidated":
+            target = "reviewed"
+        elif not view["consolidated"] and current == "reviewed":
+            target = "consolidated"
         if target is None:
             continue
         why = check_transition(current, target, source_type(src), view["unit"])
-        if why:  # 理论上不会发生;保守起见跳过并说明
+        if why:  # should not happen; skip conservatively and report
             changes.append({"material": src.name, "unit": view["unit"], "skipped": why})
             continue
         changed = set_row(lines, row, status=target, today=today)
@@ -175,14 +181,15 @@ def sync_units(root: Path, source_filter: str | None = None, today: str | None =
 
 
 def register(sub):
-    p = sub.add_parser("progress", help="进度表状态迁移(校验合法迁移,原子写回)")
+    p = sub.add_parser("progress", help="progress table state transitions (validated, atomic write-back)")
     s = p.add_subparsers(dest="progress_cmd", required=True)
-    q = s.add_parser("set", help="改一个单元的状态/模式/测验列")
+    q = s.add_parser("set", help="set the status/mode/quiz columns for one unit")
     q.add_argument("--source", required=True)
     q.add_argument("--unit", required=True)
     q.add_argument("--status")
     q.add_argument("--mode")
     q.add_argument("--quiz")
-    q.add_argument("--force", action="store_true", help="跳过迁移校验(仍校验取值),用于罕见的修正场景")
+    q.add_argument("--force", action="store_true",
+                   help="skip transition validation (still validates values); use only for rare manual fixes")
     q.add_argument("--root")
     q.set_defaults(fn=cmd_set)

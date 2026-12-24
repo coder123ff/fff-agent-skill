@@ -1,14 +1,14 @@
-"""EPUB 分章提取:用 ebooklib 读包结构,用 htmlmd(BeautifulSoup + markdownify)转正文。
+"""EPUB chapter extraction: read the package structure with ebooklib and convert body text with htmlmd (BeautifulSoup + markdownify).
 
-  studykit epub toc --epub B.epub          列出 spine 文档(序号、文件、字数、首个标题)和 TOC 条目,帮助决定分章
-  studykit epub extract --epub B.epub --out <书>/_text --spec spec.json   按 spec 把 spine 区间合并成分章 Markdown
+  studykit epub toc --epub B.epub          list spine documents (index, file, char count, first heading) and TOC entries to help decide chapter splits
+  studykit epub extract --epub B.epub --out <book>/_text --spec spec.json   merge spine ranges into chapter Markdown according to spec
 
-spec.json 示例:{"chapters": [{"slug": "ch01-intro", "title": "Chapter 1: Intro", "start": 5, "end": 7}]}
-start/end 是 toc 输出里的 spine 序号(含两端)。
+Example spec.json: {"chapters": [{"slug": "ch01-intro", "title": "Chapter 1: Intro", "start": 5, "end": 7}]}
+start/end are the spine indices shown by toc (inclusive on both ends).
 
-EPUB 没有稳定页码,所以每个 spine 文档开头写 <!-- doc: 文件名 -->,每个 h1-h4 标题写成 Markdown 标题;
-带 epub:type="pagebreak" 页码标记的 EPUB 输出 <!-- p.N -->。图片写成 <!-- img: 路径 --> 标记(相对 OPF 所在目录)
-(有 alt 时后跟 [图:alt]),供 `studykit figures` 定位原图。<pre> 保留为 ``` 代码块,列表、表格、段落按块输出。
+EPUB has no stable page numbers, so each spine document starts with <!-- doc: filename -->, each h1-h4 heading is written as a Markdown heading;
+EPUBs with epub:type="pagebreak" page markers output <!-- p.N -->. Images are written as <!-- img: path --> markers (relative to the OPF directory)
+(followed by a bracketed alt marker when alt text exists) so `studykit figures` can locate the original image. <pre> is preserved as a ``` code block; lists, tables and paragraphs are output as blocks.
 """
 from __future__ import annotations
 
@@ -28,16 +28,16 @@ SLUG = re.compile(r"ch\d{2}-[a-z0-9]+(-[a-z0-9]+)*")
 
 
 def open_epub(path):
-    with warnings.catch_warnings():  # ebooklib 对缺 NCX 等常见情况会发 UserWarning/FutureWarning
+    with warnings.catch_warnings():  # ebooklib emits UserWarning/FutureWarning for common cases like a missing NCX
         warnings.simplefilter("ignore")
         try:
             return epub.read_epub(str(path), {"ignore_ncx": False})
         except Exception as e:  # noqa: BLE001
-            sys.exit(f"读不了 EPUB:{path}:{e}")
+            sys.exit(f"Could not read EPUB: {path}: {e}")
 
 
 class Book:
-    """EPUB 的 spine 顺序、目录和正文。图片路径都相对 OPF 所在目录(ebooklib 的 item 名称)。"""
+    """EPUB spine order, table of contents and body text. Image paths are relative to the OPF directory (ebooklib item names)."""
 
     def __init__(self, path):
         self.b = open_epub(path)
@@ -54,7 +54,7 @@ class Book:
 
     def _walk_toc(self, nodes):
         for n in nodes:
-            if isinstance(n, tuple):  # (Section, [子节点])
+            if isinstance(n, tuple):  # (Section, [child nodes])
                 sec, kids = n
                 if getattr(sec, "href", None):
                     self.toc.append({"title": (sec.title or "").strip(), "file": sec.href.split("#")[0]})
@@ -71,7 +71,7 @@ class Book:
 def cmd_toc(args):
     b = Book(args.epub)
     toc_by_file = {}
-    stem = lambda p: posixpath.splitext(p)[0]  # noqa: E731  部分 EPUB 的 TOC 写 .html 而 spine 是 .xhtml
+    stem = lambda p: posixpath.splitext(p)[0]  # noqa: E731  some EPUBs list .html in the TOC while spine files are .xhtml
     for e in b.toc:
         toc_by_file.setdefault(stem(e["file"]), e["title"])
     rows = []
@@ -89,13 +89,13 @@ def cmd_extract(args):
     spec = json.loads(Path(args.spec).read_text(encoding="utf-8"))
     bad = [c["slug"] for c in spec["chapters"] if not SLUG.fullmatch(c["slug"])]
     if bad:
-        sys.exit(f"slug 必须形如 ch03-sidecar(ch + 两位数字 + 小写短横线标题):{bad}")
+        sys.exit(f"slug must look like ch03-sidecar (ch + two digits + lowercase hyphenated title): {bad}")
     b = Book(args.epub)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     report = []
     for ch in spec["chapters"]:
-        parts = [f"# {ch['title']}", "", f"来源:EPUB spine 文档 {ch['start']}–{ch['end']}(有 <!-- p.N --> 标记处按书印页码引用;没有标记时用章名加小节标题)", ""]
+        parts = [f"# {ch['title']}", "", f"Source: EPUB spine document(s) {ch['start']}–{ch['end']} (where <!-- p.N --> markers exist, cite print pages; otherwise cite chapter title plus section title)", ""]
         chars, codes, imgs = 0, 0, 0
         for i in range(ch["start"], min(ch["end"], len(b.spine) - 1) + 1):
             md = b.text(i)
@@ -111,20 +111,20 @@ def cmd_extract(args):
 
 
 def read_member(epub_path, member) -> bytes:
-    """按 `<!-- img: 路径 -->` 里的路径取出 EPUB 里的文件(图片)。"""
+    """Extract a file from the EPUB using the path in `<!-- img: path -->` (images)."""
     item = open_epub(epub_path).get_item_with_href(member)
     if item is None:
-        sys.exit(f"EPUB 里没有 {member}")
+        sys.exit(f"EPUB does not contain {member}")
     return item.get_content()
 
 
 def register(sub):
-    p = sub.add_parser("epub", help="EPUB:目录与分章提取")
+    p = sub.add_parser("epub", help="EPUB: table of contents and chapter extraction")
     s = p.add_subparsers(dest="epub_cmd", required=True)
-    q = s.add_parser("toc", help="列出 spine 文档和 TOC")
+    q = s.add_parser("toc", help="List spine documents and TOC entries")
     q.add_argument("--epub", required=True)
     q.set_defaults(fn=cmd_toc)
-    q = s.add_parser("extract", help="按 spec 拆成分章 Markdown")
+    q = s.add_parser("extract", help="Extract chapter Markdown according to spec")
     q.add_argument("--epub", required=True)
     q.add_argument("--out", required=True)
     q.add_argument("--spec", required=True)

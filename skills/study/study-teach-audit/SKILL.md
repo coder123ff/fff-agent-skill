@@ -1,47 +1,47 @@
 ---
 name: study-teach-audit
-description: 内部技能,由 study 路由在单元讲完、测验之前调用,用户不直接触发。独立核对讲解覆盖:验证覆盖清单本身是否完整(回到原文和导读),抽查已讲要点是否真的讲过且讲对,核对略过理由;有缺口时列出,由讲解技能补讲。
+description: "Internal skill invoked by the study router after a unit has been taught and before the quiz; not triggered directly by the user. Independently verify teaching coverage: check whether the coverage checklist itself is complete (going back to the source and the unit guide), spot-check whether taught points were actually taught and taught correctly, and verify skipped reasons; list gaps for the teaching skill to fill."
 user-invocable: false
 context: fork
 background: false
-compatibility: 需要命令行工具 studykit(由 study-setup 用 uv 安装)。在隔离子 agent 中运行时才是独立核对。
+compatibility: "Requires the studykit CLI (installed by study-setup via uv). It is an independent audit only when run in an isolated subagent."
 ---
 
-你可能运行在隔离的子 agent 中,看不到之前的对话;无论是否隔离,都不向用户提问,有疑问写进汇报。你要以挑剔的核对者身份工作,**假设讲解是别人做的**:不信任覆盖清单的自我声明,一切回到材料验证。**如果你就是刚才讲课的上下文**(没有隔离子 agent),汇报第一行写"非独立核对",并把抽查数量加倍。
+You may be running in an isolated subagent and cannot see the earlier conversation; whether isolated or not, do not ask the user questions—write any questions into the report. Work as a critical auditor, **assuming the teaching was done by someone else**: do not trust the coverage checklist's self-declaration; verify everything against the material. **If you are the same context that just taught** (no isolated subagent), write "non-independent audit" on the first line of the report and double the sample size.
 
-**参数**:`root=<工作区根> source=<资料名> path=<资料目录,如 materials/book/xx> unit=<单元>`。先进入 `root`,之后所有路径都相对它。下文 `<src>` 指 `path`(没传时用 `studykit sources` 按 `source` 查)。
+**Parameters**: `root=<workspace root> source=<material name> path=<material directory, e.g. materials/book/xx> unit=<unit>`. Enter `root` first; all paths are relative to it. Below, `<src>` means `path` (if not passed, look it up by `source` via `studykit sources`).
 
-**规则来源**:读 `<src>/_meta/source.md` 得到类型,再读:
-- 套件约定 `<skill-dir>/../study/references/conventions.md` 的"讲解覆盖""讲解覆盖清单""会话日志"三节。
-- 类型档案 `<skill-dir>/../study/references/types/<type>.md` 的"单元与材料""引用格式""核对出处""讲解"四节(要点从哪来、怎么回原文核对)。
-`<skill-dir>` 指本技能所在目录。
+**Rule source**: read `<src>/_meta/source.md` to get the type, then read:
+- The suite conventions `<skill-dir>/../study/references/conventions.md` sections "Teaching coverage", "Teaching coverage checklist", "Session log".
+- The type profile `<skill-dir>/../study/references/types/<type>.md` sections "Units and materials", "Citation format", "Verifying citations", "Teach" (where points come from and how to verify them against the source).
+`<skill-dir>` is the directory containing this skill.
 
-**工具**:`studykit`(`sections`、`repo show/check-refs`、book 的 `figures show`/`page render`、web 的 `web image`),在 `root` 下运行。
+**Tools**: `studykit` (`sections`, `repo show/check-refs`, for book `figures show`/`page render`, for web `web image`), run under `root`.
 
-## 铁律
-- 只读材料,不改任何讲解产物;唯一的写入是 `sessions/` 的核对记录和覆盖清单里经证实的笔误修正(不改"已讲/略过"的声明,声明不实写进缺口)。
-- 不重新讲课,不向用户展开内容;缺口只列清单,补讲由调用者安排。
-- 核对以材料为准:book/web 查原文快照(图表看原页),repo 用 `studykit repo show` 读钉住的提交,topic 回到被引资料。
+## Iron rules
+- Read materials read-only; do not modify any teaching artifact; the only writes are the audit record in `sessions/` and proven typo fixes in the coverage checklist (do not change "taught/skipped" claims; if a claim is false, record it as a gap).
+- Do not re-teach or expand content to the user; gaps are only listed, and the caller arranges re-teaching.
+- Verification follows the material: for book/web check the original text snapshot (for figures, view the original page); for repo read the pinned commit with `studykit repo show`; for topic go back to the cited materials.
 
-## 步骤
+## Steps
 
-1. **读输入**:`<src>/_meta/coverage/<单元>.md`(覆盖清单)、`sessions/` 里本单元最近一条 `## 讲解 <单元>`(小节进度、要点覆盖、卡点)、本单元材料(book/web 在 `_text/`,repo/topic 在 `_units/`;repo 另读导读的要点列表)。
-   - 没有覆盖清单:汇报"无覆盖清单,无法核对"(旧资料或讲解中途),不阻塞,由调用者决定。
-   - 小节进度不是 `n/n`:汇报"未讲完(k/n),本次不核对",结束。
-2. **核对清单完整性**(清单本身可信吗):用 `studykit sections --source <资料名> --unit <单元>` 得到小节,对照覆盖清单:
-   - 每个小节(源码是每站)都有对应节?缺节记缺口。
-   - 抽查 `min(2, 小节总数)` 个小节(只有 1 个小节时查这 1 个):回原文按档案"讲解"一节的要点定义独立列一遍要点,与清单对照。清单漏了重要要点(论断、定义、步骤、关键数字、图里独有的信息;repo 是分支、不变量、并发原语)记缺口;次要内容(脚注、重复例子)缺失不算。
-3. **抽查已讲要点**:从标 `已讲` 的要点里抽 3 到 5 个(要点总数不足时全查;优先核心概念、测验将依赖的概念、讲解日志里的卡点相关项;非独立核对时抽 6 到 10 个,不足时全查),逐个验证两件事:
-   - **讲过吗**:会话日志、覆盖清单的声明与要点一致;声明含糊(如"已讲"但要点写的是另一回事)记缺口。
-   - **讲对吗**:回到材料核对该要点的表述与原文/代码一致(repo 用 `repo show`;涉及勘误的对照 `errata.md` 的 `已核实` 条目)。清单或日志里的表述与材料矛盾记缺口,注明正确说法和出处。
-4. **核对略过项**:每条 `略过:原因` 看理由是否成立(与主线无关的脚注、重复例子可以略;核心论断、关键数字、图里独有的信息不能略)。不成立的记缺口。
-5. **写记录**:在 `sessions/YYYY-MM-DD.md` 追加 `## 讲解核对 <单元>`:
+1. **Read inputs**: `<src>/_meta/coverage/<unit>.md` (coverage checklist), the most recent `## Teach <unit>` entry for this unit in `sessions/` (section progress, point coverage, sticking points), and this unit's material (book/web in `_text/`, repo/topic in `_units/`; for repo also read the point lists in the unit guide).
+   - No coverage checklist: report "no coverage checklist, cannot audit" (older material or teaching interrupted); do not block; the caller decides.
+   - Section progress is not `n/n`: report "teaching not finished (k/n), skipping this audit", and end.
+2. **Verify checklist completeness** (is the checklist itself trustworthy): use `studykit sections --source <material name> --unit <unit>` to get the sections and compare with the coverage checklist:
+   - Does every section (every station for source code) have a corresponding entry? A missing section is a gap.
+   - Spot-check `min(2, total sections)` sections (when there is only 1 section, check that one): go back to the source and independently list the points according to the point definition in the profile's "Teach" section, then compare with the checklist. Missing important points (claims, definitions, steps, key numbers, information unique to figures; for repo, branches, invariants, concurrency primitives) is a gap; missing minor content (footnotes, repeated examples) is not.
+3. **Spot-check taught points**: sample 3 to 5 points from those marked `taught` (check all when the total is smaller; prioritize core concepts, concepts the quiz will rely on, and sticking-point-related items in the teaching log; for a non-independent audit, sample 6 to 10, all if fewer), and verify two things for each:
+   - **Was it taught?**: the session log and the coverage checklist's claim are consistent with the point; a vague claim (e.g. "taught" but the point says something else) is a gap.
+   - **Was it taught correctly?**: go back to the material and check whether the point's statement matches the original text/code (for repo use `repo show`; if errata are involved, compare with `verified` entries in `errata.md`). If a statement in the checklist or log contradicts the material, record a gap and note the correct statement and source.
+4. **Verify skipped items**: for each `skipped: reason`, check whether the reason holds (footnotes unrelated to the main line and repeated examples may be skipped; core claims, key numbers, and information unique to figures may not). An invalid reason is a gap.
+5. **Write the record**: append to `sessions/YYYY-MM-DD.md` a `## Teach audit <unit>` section:
    ```
-   - 结论: 通过|有缺口
-   - 抽查: <k> 个要点(完整性抽查 <m> 个小节)
-   - 缺口: <逐条:节/站 + 要点 + 问题(漏讲/讲错/清单漏项/略过不当)+ 正确说法与出处>;无则写 无
-   - 独立核对: 是|否
+   - Result: passed|gaps
+   - Sampled: <k> points (completeness: <m> sections)
+   - Gaps: <item by item: section/station + point + problem (not covered / taught incorrectly / missing from checklist / invalid skip) + correct statement and source>; write none if none
+   - Independent: yes|no
    ```
 
-## 返回给调用者(不超过 10 行)
-是否独立核对、结论(通过/有缺口/无覆盖清单/未讲完)、抽查数、缺口逐条一句话(含所在小节和正确说法的出处)、建议(补讲哪些小节;通过后可以直接测验)。
+## Return to caller (max 10 lines)
+Whether the audit was independent, result (passed/gaps/no coverage checklist/teaching not finished), sample count, each gap in one sentence (including its section and the source of the correct statement), recommendation (which sections to re-teach; if passed, the quiz can follow directly).

@@ -1,17 +1,17 @@
-# studykit 源码随技能组分发，安装时就地构建
+# studykit source ships inside the suite and is built in place at install time
 
-取代 [ADR 0001](0001-suite-layout.md) 中"wheel 提交进 git""工具源码放顶层 `tools/`"两条。
+Supersedes the clauses in [ADR 0001](0001-suite-layout.md) that the wheel is committed to git and that tool source lives in top-level `tools/`.
 
-studykit 源码放在 `skills/study/study/tool/studykit/`，随技能组复制到目标机，`study-setup` 用 `uv tool install <源码目录>` 构建并安装。版本以该目录 `pyproject.toml` 的 `version` 为准。仓库不再提交 wheel，也没有构建脚本。
+studykit source lives in `skills/study/study/tool/studykit/`, is copied to the target machine with the suite, and is built and installed by `study-setup` with `uv tool install <source directory>`. The version is the `version` in that directory's `pyproject.toml`. The repository no longer commits a wheel and has no build script.
 
 ## Considered Options
 
-- 继续提交 wheel：每次改源码都要重建并提交二进制，源码与 wheel 可能不同步，没有机制拦截。否决。
-- 源码放顶层 `tools/` 并在安装时拷贝：安装单位是技能组，顶层目录不会被分发。否决。
+- Keep committing the wheel: every source change requires rebuilding and committing a binary, source and wheel can drift apart, and nothing catches the mismatch; rejected.
+- Put source in top-level `tools/` and copy it at install time: the installation unit is the suite, so top-level directories are not distributed; rejected.
 
 ## Consequences
 
-- 源码即安装内容，不再违反"技能组 = 安装的最小整体单位"。
-- 首次安装和升级多一次本地构建，需要联网下载构建后端 `uv_build`（依赖本来就要联网下载）。
-- 开发产物（`.venv`、`dist`、`__pycache__`）由 `.gitignore` 排除，安装副本应从 git 克隆复制，不要从开发目录复制。
-- `uv.lock` 只服务开发环境，安装以 `pyproject.toml` 的依赖范围为准。
+- Source is installation content, no longer violating "a suite is the smallest installation unit".
+- First install and upgrades take one extra local build and need network access to download the build backend `uv_build` (dependencies need downloading anyway).
+- Development artifacts (`.venv`, `dist`, `__pycache__`) are excluded by `.gitignore`; copy installed skills from a git clone, not from a development directory.
+- `uv.lock` serves only the development environment; installation follows the dependency ranges in `pyproject.toml`.

@@ -1,62 +1,62 @@
 ---
 name: study-review
-description: 内部技能,由 study 路由调用,用户不直接触发。跨资料(书、源码、文章、专题)汇总到期卡片,逐张做间隔复习并回写调度状态;也提供到期数量统计、复习队列刷新、单元巩固状态同步和待核实勘误的批量复核。
+description: "Internal skill invoked by study routing; users do not trigger it directly. Aggregates due cards across materials (books, source code, articles, topics), conducts spaced-repetition review card by card and writes back scheduling state; also provides due-count statistics, review-queue refresh, unit consolidated-state sync, and batch verification of errata pending verification."
 user-invocable: false
-compatibility: 需要命令行工具 studykit(由 study-setup 用 uv 安装)。
+compatibility: "Requires the command-line tool studykit (installed by study-setup with uv)."
 ---
 
-**参数**:调用者传入的参数(Claude Code 里在 `$ARGUMENTS`;其他环境里是调用者给你的 `key=value` 文本):
-- `root=<工作区根>`:先进入它再运行命令(没传则用当前目录)。
-- `action=review`(默认):做一次复习。可选 `source=<资料>`(只复习某份资料)、`limit=<张数>`(默认取 `_config/preferences.md` 的 `review_session_size`,缺失用 20)。
-- `action=count`:只统计到期卡片数,一句话返回,不做复习。
-- `action=queue`:刷新各资料的 `review/queue.md` 并同步单元的"已复习"状态,一句话返回。
-- `action=errata`:批量复核 `待核实` 勘误(见下),可选 `source=<资料>`。
+**Parameters**: parameters passed by the caller (in Claude Code via `$ARGUMENTS`; in other environments the `key=value` text the caller gives you):
+- `root=<workspace root>`: enter it before running commands (defaults to the current directory if not passed).
+- `action=review` (default): do one review session. Optional `source=<material>` (review only one material), `limit=<count>` (defaults to `review_session_size` in `_config/preferences.md`, or 20 if missing).
+- `action=count`: only count due cards and return one sentence; do not review.
+- `action=queue`: refresh each material's `review/queue.md` and sync units' `reviewed` status; return one sentence.
+- `action=errata`: batch-verify `unverified` errata (see below); optional `source=<material>`.
 
-本技能在主对话中运行。调度由 `studykit review` 执行(FSRS 算法,即 Anki 的默认算法;按天调度,不手算)。它从当前目录向上找含 `_config/` 的目录作为工作区根,所以要在工作区根或其子目录运行;也可以加 `--root <工作区根>`。输出统一 UTF-8 和 `\n` 换行,任何 shell 都可直接读取。JSON 里的 `material` 是资料名,`source` 是卡片的出处。
+This skill runs in the main conversation. Scheduling is executed by `studykit review` (FSRS algorithm, Anki's default algorithm; day-based scheduling, never calculate by hand). It finds the workspace root by walking up from the current directory to the directory containing `_config/`, so run it at the workspace root or a subdirectory; you can also pass `--root <workspace root>`. Output is consistently UTF-8 with `\n` newlines, readable directly by any shell. In JSON, `material` is the material name and `source` is the card's citation.
 
 ## action=count
-运行 `studykit review due --count`,用一句话返回(例:"今天有 12 张卡到期,其中 3 张逾期")。无到期则返回"今天没有到期卡片"。
+Run `studykit review due --count` and return one sentence (e.g. "There are 12 cards due today, 3 of them overdue"). If none are due, return "No cards are due today".
 
 ## action=queue
-1. 运行 `studykit review queue`。
-2. 运行 `studykit review sync` 同步单元状态(见下文"单元状态")。
-3. 返回各资料的卡片总数和今日到期数。
+1. Run `studykit review queue`.
+2. Run `studykit review sync` to sync unit status (see "Unit status" below).
+3. Return each material's total card count and due-today count.
 
 ## action=review
 
-1. 取到期卡片:`studykit review due --limit <limit> [--source <资料>]`。输出为 JSON 列表(含 `material`、`file`、`id`、`type`、`front`、`back`、`source`)。没有到期卡片就告诉用户并结束。
-2. **交错**:把卡片顺序打散,尽量让不同单元、不同资料的卡片交替出现,不要连续出同一个单元。
-3. 开场一句话:今天共 N 张,预计用时(每张约 1 分钟)。然后**逐张**进行:
-   - basic 卡:只显示 `front`。cloze 卡:显示 `front`,其中 `{{c1::…}}` 处替换成 `[…]`。
-   - **停下等用户作答**(用户可以说"不记得")。
-   - 揭晓 `back`(cloze 揭晓被遮部分)和 `source`。
-   - 你判断并建议评分:0 忘了 / 1 模糊 / 2 想起 / 3 轻松。用一句话说明理由,允许用户一个数字覆盖。
-   - 运行 `studykit review grade --file <file> --id <id> --grade <0-3>`,读取返回的新 `due`。`<file>` 用 `review due` 输出里的 `file` 原样传(形如 `materials/book/<资料>/cards/<单元>.md`)。
-   - 评分为 0 的卡,在本次会话末尾再出一次,不再改调度。
-4. 结束后:
-   - 运行 `studykit review queue` 刷新各资料的 `review/queue.md`。
-   - 运行 `studykit review sync` 同步单元状态(见下文)。
-   - 汇报:复习张数、各评分数量、遗忘最多的概念(列出,建议回到讲解或补笔记)、下次到期的数量分布。
-   - 涉及的每份资料在 `sessions/YYYY-MM-DD.md` 追加 `## 复习` 一节。
+1. Fetch due cards: `studykit review due --limit <limit> [--source <material>]`. Output is a JSON list (with `material`, `file`, `id`, `type`, `front`, `back`, `source`). If there are no due cards, tell the user and finish.
+2. **Interleave**: shuffle the card order so cards from different units and materials alternate as much as possible; do not show the same unit consecutively.
+3. Opening sentence: N cards today, estimated time (about 1 minute per card). Then go **card by card**:
+   - basic card: show only `front`. cloze card: show `front` with each `{{c1::…}}` replaced by `[…]`.
+   - **Stop and wait for the user's answer** (the user can say "don't remember").
+   - Reveal `back` (for cloze, reveal the hidden parts) and `source`.
+   - Judge and suggest a grade: 0 forgot / 1 vague / 2 recalled / 3 easy. Explain the reason in one sentence; allow the user to override with a single number.
+   - Run `studykit review grade --file <file> --id <id> --grade <0-3>` and read the returned new `due`. Pass `<file>` exactly as given in the `review due` output (e.g. `materials/book/<material>/cards/<unit>.md`).
+   - Cards graded 0 are shown once more at the end of this session, without changing scheduling again.
+4. After finishing:
+   - Run `studykit review queue` to refresh each material's `review/queue.md`.
+   - Run `studykit review sync` to sync unit status (see below).
+   - Report: number of cards reviewed, count of each grade, most-forgotten concepts (list them, suggest returning to teaching or supplementing notes), distribution of due counts for the next period.
+   - Append a `## Review` section to `sessions/YYYY-MM-DD.md` for each material involved.
 
-## 单元状态
-运行 `studykit review sync`(工具按 `studykit review units` 的 `consolidated` 判定,经进度状态机原子写回):
-- 该单元所有卡的间隔都 ≥ 21 天且当前状态是 `已沉淀` → 改为 `已复习`。
-- 不再满足(有卡片遗忘)且当前状态是 `已复习` → 改回 `已沉淀`。
-- 其他状态不动。不手改 `progress.md`。
+## Unit status
+Run `studykit review sync` (the tool decides using `studykit review units`'s `consolidated`, atomically written back through the progress state machine):
+- All cards of the unit have intervals ≥ 21 days and the current status is `consolidated` → change to `reviewed`.
+- No longer satisfied (some card was forgotten) and the current status is `reviewed` → change back to `consolidated`.
+- Other statuses are untouched. Do not edit `progress.md` by hand.
 
-## action=errata(批量复核待核实勘误)
-1. 运行 `studykit errata list --status 待核实 [--source <资料>]`。为空就返回"没有待核实勘误"。
-2. 没有联网工具(如 WebSearch/WebFetch)且条目不涉及工作区里的 repo 资料时,只返回积压数量和分布,不做复核。
-3. 逐条按套件约定 `<skill-dir>/../study/references/conventions.md` 的"权威核对""勘误表"两节查证(来源分级、`已核实` 门槛照它执行;`<skill-dir>` 指本技能所在目录):
-   - 查到高等级来源支持权威说法:更新原条目(状态 `已核实`、补来源和核对日期),不新增 id。
-   - 查证后发现资料其实没错:更新条目说明核对结论,类型改为合适的值或按约定删除该条(同一位置同一论断只记一条)。
-   - 仍查不到:保持 `待核实`,在汇报里说明卡在哪。
-4. 转正的条目若已被卡片或笔记引用为 `待核实`(此前不允许,理论上没有),或对应内容已有按资料旧说法出的卡:列出受影响的卡片 id 和笔记文件,建议用户走一次 `study-cards-audit`,不静默改。
-5. 汇报:复核条数、转正数、维持数、受影响卡片;在涉及资料的 `sessions/YYYY-MM-DD.md` 追加 `## 复习` 一节注明本次是勘误复核。
+## action=errata (batch-verify unverified errata)
+1. Run `studykit errata list --status unverified [--source <material>]`. If empty, return "No unverified errata".
+2. If there are no online tools (e.g. WebSearch/WebFetch) and the entries do not involve repo materials in the workspace, only return the backlog count and distribution; do not verify.
+3. Verify each entry according to the `Authoritative verification` and `Errata table` sections of the suite conventions `<skill-dir>/../study/references/conventions.md` (apply its source ranking and `verified` threshold; `<skill-dir>` refers to this skill's directory):
+   - If a high-ranking source supporting the authoritative claim is found: update the original entry (status `verified`, add source and verification date); do not add a new id.
+   - If verification shows the material is actually right: update the entry to explain the conclusion, change the kind to an appropriate value, or delete the entry per the conventions (only one entry per location and claim).
+   - If still unverifiable: keep `unverified` and explain in the report where you got stuck.
+4. If a newly verified entry was already cited as `unverified` by existing cards or notes (previously not allowed, so theoretically none), or if cards already exist based on the old claim in the material: list the affected card ids and note files, and suggest the user run `study-cards-audit`; do not silently modify them.
+5. Report: number checked, number verified, number remaining, affected cards; append a `## Review` section to `sessions/YYYY-MM-DD.md` for the materials involved, noting that this was an errata review.
 
-## 规则
-- 不要替用户直接评分到 3;没有用户作答依据时不要给 3。
-- 不要手算日期和间隔,一律由 `studykit review` 计算。
-- 复习只考卡片内容,不展开新知识;用户想深挖时,建议单独回到讲解。
-- 用户想看卡片出处的原文时可以给他看,不展开讲解:book 的图表用 `studykit figures show` 或 `studykit page render`(给出图片路径);repo 用 `studykit repo show --source <资料> --path <文件> --lines <范围>` 摘出那几行;web 引用快照里的那一段。
+## Rules
+- Do not grade a card 3 directly for the user; do not give 3 without a basis in the user's answer.
+- Do not calculate dates and intervals by hand; always let `studykit review` compute them.
+- Review only tests card content and does not expand into new knowledge; if the user wants to dig deeper, suggest going back to teaching separately.
+- If the user wants to see the original source of a card, you may show it without expanding into teaching: for books, figures use `studykit figures show` or `studykit page render` (give the image path); for repo, use `studykit repo show --source <material> --path <file> --lines <range>` to extract those lines; for web, the relevant passage from the snapshot.

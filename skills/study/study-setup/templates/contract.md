@@ -1,5 +1,5 @@
-# 工作区契约版本
+# Workspace contract version
 
-由 study-setup 写入,不要手改。studykit 用它判断工作区格式是否与工具匹配。
+Written by study-setup; do not edit by hand. studykit uses it to check whether the workspace format matches the tool.
 
-- contract: 1
+- contract: 2

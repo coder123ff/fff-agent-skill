@@ -1,7 +1,7 @@
-# 学习者画像
+# Learner profile
 
-可直接编辑,自由文本。讲解时用来选例子和判断起点。
+Directly editable, free text. Used during teaching to choose examples and determine the starting point.
 
-- 专业领域与经验:(例:后端工程师,5 年 Java 经验)
-- 对学习目标的补充:(例:想把书里的模式用到工作里的微服务改造)
-- 其他偏好:(例:喜欢先看图再看文字)
+- Field and experience: (e.g. backend engineer, 5 years of Java experience)
+- Additional notes on the learning goal: (e.g. want to apply the patterns in the book to a microservice refactor at work)
+- Other preferences: (e.g. prefer looking at figures before reading text)

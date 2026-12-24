@@ -1,10 +1,10 @@
-"""列出工作区里的全部资料,以及每份资料的单元数和各状态的单元数。
+"""List all materials in the workspace, with each material's unit count and unit counts per status.
 
-  studykit sources [--root <工作区根>]
+  studykit sources [--root <workspace root>]
 
-资料 = materials/<类型>/<资料名>/(含 _meta/source.md);旧布局(根的直接子目录)兼容并提示迁移。
-状态取自 _meta/progress.md 的表格("单元"列为 chNN/uNN)。
-含 .pdf/.epub 但没有 source.md 的子目录列为 pending(待导入的书)。
+A material = materials/<type>/<name>/ (containing _meta/source.md); the legacy layout (direct subdirectories of the root) is still supported with a migration notice.
+Status comes from the _meta/progress.md table (the Unit column is chNN/uNN).
+Subdirectories containing .pdf/.epub without source.md are listed as pending (books awaiting import).
 """
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ def cmd_sources(args):
         rows = progress(src)
         counts = {}
         for r in rows:
-            counts[r["status"] or "未知"] = counts.get(r["status"] or "未知", 0) + 1
+            counts[r["status"] or "unknown"] = counts.get(r["status"] or "unknown", 0) + 1
         out.append({"material": src.name, "type": meta.get("type", ""), "title": meta.get("title", ""),
                     "path": src.relative_to(root).as_posix(), "units": len(rows), "status": counts})
     candidates = list(root.iterdir())
@@ -51,6 +51,6 @@ def cmd_sources(args):
 
 
 def register(sub):
-    p = sub.add_parser("sources", help="列出全部资料及各状态的单元数")
+    p = sub.add_parser("sources", help="list all materials and unit counts per status")
     p.add_argument("--root")
     p.set_defaults(fn=cmd_sources)

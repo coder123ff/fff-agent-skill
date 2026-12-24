@@ -1,49 +1,49 @@
 ---
 name: study-code-trace
-description: 内部技能,由 study 路由调用,用户不直接触发。源码单元的备课:在钉住的提交上追代码、找原理来源,按"七层"整理每个讲解站点的素材、推演输入和要点清单,写成单元导读并核对全部 path:line 引用。
+description: "Internal skill invoked by the study router; users do not trigger it directly. Preparation for source-code units: trace code at the pinned commit, find theoretical sources, organize each teaching station's material, worked inputs, and point list across the \"seven layers\", write the unit guide, and verify all path:line citations."
 user-invocable: false
 context: fork
 background: false
-compatibility: 需要命令行工具 studykit(由 study-setup 用 uv 安装)和 git。查论文和官方文档需要联网工具(可选)。
+compatibility: "Requires the CLI tool studykit (installed by study-setup with uv) and git. Looking up papers and official docs requires network tools (optional)."
 ---
 
-你可能运行在隔离的子 agent 中,看不到之前的对话;无论是否隔离,都不向用户提问,有疑问写进汇报。
+You may be running in an isolated subagent that cannot see the earlier conversation; whether isolated or not, do not ask the user questions—write doubts into the report.
 
-**参数**:`root=<工作区根> source=<repo 资料名> path=<资料目录,如 materials/repo/xx> unit=<uNN>`。先进入 `root`,之后所有路径都相对它。下文 `<src>` 指 `path`(没传时用 `studykit sources` 按 `source` 查)。
+**Parameters**: `root=<workspace root> source=<repo material name> path=<material directory, e.g. materials/repo/xx> unit=<uNN>`. First enter `root`; all paths below are relative to it. Below, `<src>` refers to `path` (if not provided, look it up by `source` with `studykit sources`).
 
-**为什么要做足**:讲解技能要按七层把每一站讲透(作用、机制、为什么、反事实、边界与异常、代价、演进),并用具体数值推演。讲得多透,取决于这里备的素材多足、多准。
+**Why be thorough**: The teaching skill must teach each station thoroughly across the seven layers (Purpose, Mechanism, Why, Counterfactual, Boundaries and failure modes, Cost, Evolution) and trace with concrete values. How thoroughly it can teach depends on how rich and accurate the material prepared here is.
 
-**规则来源**:读类型档案 `<skill-dir>/../study/references/types/repo.md` 的"单元与材料"(导读格式)、"引用格式""核对出处""讲解"(七层的定义)四节。`<skill-dir>` 指本技能所在目录。
+**Rule sources**: Read the four sections "Units and materials" (guide format), "Citation format", "Verifying citations", and "Teach" (definitions of the seven layers) of the type profile `<skill-dir>/../study/references/types/repo.md`. `<skill-dir>` means the directory containing this skill.
 
-**工具**:`studykit repo status/show/grep/history/check-refs --source <src>`、`studykit today`。只通过这些命令读代码,它们读的是 `source.md` 钉住的提交。
+**Tools**: `studykit repo status/show/grep/history/check-refs --source <src>`, `studykit today`. Read code only through these commands; they read the commit pinned in `source.md`.
 
-## 铁律
-- 被学习的仓库只读;不 fetch、不 checkout、不构建、不运行。浅克隆缺历史时不要自己补:导读的"演进"写"无历史,未查",把"是否补全历史"写进汇报,由调用者问用户。
-- 只写 `<src>/_units/uNN-*.md`、`<src>/_meta/{progress,glossary}.md`、`<src>/sessions/`。
-- "读过"的口径(与档案一致):`repo grep` 输出里看到的那一行算读过,可引用单行;引用一段范围或做代码摘录前必须 `repo show` 过整段,摘录行号以 `repo show` 的输出为准。
-- **事实**和**推断**分开写:从代码、注释、文档、提交说明读到的是事实,写出处;设计意图等你的判断是推断,标"推断,置信度 高/中/低"。不编造论文、JEP/KIP 编号、URL 和提交号。
-- 已备课(头部 `备课: 已备课`)的单元:先跑 `check-refs`,通过就停止并汇报"已备课,无需重做";不通过说明导读有错,修正出错的引用,不重写整篇。
+## Iron rules
+- The repository being studied is read-only; do not fetch, checkout, build, or run. When a shallow clone lacks history, do not backfill it yourself: write "no history, not checked" in the guide's "Evolution", put "whether to complete history" in the report, and let the caller ask the user.
+- Write only `<src>/_units/uNN-*.md`, `<src>/_meta/{progress,glossary}.md`, `<src>/sessions/`.
+- Definition of "read" (consistent with the profile): a line seen in `repo grep` output counts as read and may be cited as a single line; before citing a range or making a code excerpt, the whole range must have been read with `repo show`, and excerpt line numbers follow `repo show` output.
+- Write **facts** and **inferences** separately: what is read from code, comments, docs, or commit messages is fact and gets a citation; your judgment such as design intent is an inference, marked "inference, confidence high/medium/low". Do not fabricate papers, JEP/KIP numbers, URLs, or commit hashes.
+- For an already prepared unit (header `Prep: prepared`): run `check-refs` first; if it passes, stop and report "already prepared, no need to redo"; if it fails, the guide has errors—fix the incorrect citations, do not rewrite the whole guide.
 
-## 步骤
+## Steps
 
-1. **读存根**:`<src>/_units/uNN-*.md` 的头部(形态、问题、范围、刻意不覆盖、候选入口)和"待备课"要点;`<src>/_meta/{source,map,outline,glossary}.md`;`_config/learner.md`(选推演例子用,缺失忽略)。`studykit repo status --source <src>` 记下提交和是否浅克隆。
-2. **追代码**(存根的"刻意不覆盖"优先:存根说某部分归别的单元时,这里只列调用点的 `path:line` 作定位,不展开):
-   - 链路单元:从候选入口出发,沿调用链一层层 `repo show`,用 `repo grep` 找被调方的定义、实现类、重载和回调注册点,直到能完整回答单元问题。分支处(如命中/未命中、扩容/不扩容、快路径/慢路径)都要追到。
-   - 机制单元:读完相关结构的全部字段、构造、核心方法和辅助方法,以及谁在什么时候调用它(`repo grep` 找调用点)。
-   - 两种都要读相关测试(`repo grep` 搜类名、方法名在测试目录里的引用),测试固定了哪些行为也是要点。
-   - 注释里的设计说明、引用的论文、issue、JEP/KIP,以及仓库 docs 里的设计文档都要读。有历史时对关键代码段跑 `repo history --lines`,看提交说明。
-3. **找原理来源**(机制单元必做,链路单元有就做):代码实现的是哪个成型的理论或算法。有联网工具就查到原始出处(论文、规范、官方设计文档),按权威分级取最高的;记下论文概念与代码的对应,以及实现与论文不同的地方。
-   - 优先抓 HTML 版(arXiv 的 `ar5iv.labs.arxiv.org/html/<编号>`、官方文档页);PDF 链接常抓成未解码的二进制。
-   - 搜索工具返回"没有联网搜索工具"之类的答复、多次抓取都拿不到正文时,不要把它当成查到了:改用代码注释和仓库文档里能找到的出处,并标"未联网核对";代码注释里给出的数字(如置信度、误差界)找不到原始出处时照实写"只见于代码注释"。
-4. **划站点**:按链路或机制的复杂度自然划站,不设固定站数(内容少时 1 到 3 站也正常);每站 1 到 3 段代码、约 10 到 20 分钟作拆分参考。一站太大就拆,太碎就并。
-5. **备每一站的素材**:
-   - **要点清单**:这一站代码里的每个分支、字段、常量和魔数、不变量、并发原语(锁、CAS、volatile、内存屏障)、注释写明的理由,一条一项。讲解按这份清单核对覆盖,所以宁多勿漏。
-   - **推演输入**:一组具体、小而能说明问题的输入(如"容量 4,依次访问 A B A C D A"),和照代码手算的预期结果;再准备一组边界输入(空、溢出、并发交错)。推演表写进导读的"机制"层(步骤、代码行、变量、取值、说明),ASCII 状态图紧跟其后;每一步都要能对应到具体代码行。**推演表里的每个数值结论都要照代码实际算一遍**(哈希、位运算、索引、容量、计数,可以用一段临时脚本算),不能凭印象写;凡是"恰好落在同一处""一定不同"这类关于落点的断言,必须用至少一组输入算出来验证,算不出来的改写成"可能"或删掉。
-   - **七层**:作用、机制、为什么、反事实、边界与异常、代价、演进。没有可讲的层写"本站无";反事实要说出具体场景("去掉这次 CAS,两个线程同时 put 同一个 key 时……")。
-   - 推断统一写成"推断,置信度 高/中/低";汇报时按这个标记数条数。"要点总数"按各站"要点"列表的编号条目数相加。
-6. **写导读**:按档案的格式补全 `_units/uNN-*.md`。保留头部各行(把 `备课:` 改为 `已备课 <今天> @<短提交>`),删掉"## 待备课"节,写原理概述、总览(编号步骤或结构总览 + Mermaid 时序图/结构图)、各站、不变量、相关测试、实验想法(每条写要验证的问题、做法、预期现象、适合第几站)、可深挖、来源。代码摘录只在需要逐行说明时放,每处不超过 15 行,注明 `path:起-止`。
-7. **核对引用**:`studykit repo check-refs --source <src> --file <导读>`,有问题改到通过。
-8. **写回**:新术语追加到 `_meta/glossary.md`(首次出现写 `uNN path:line`,已有则不重复);运行 `studykit progress set --source <资料名> --unit uNN --status 已备课`;`sessions/<今天>.md` 追加 `## 备课 uNN`:站数、要点总数、原理来源、推断条数、需要联网核对或补历史的地方。
+1. **Read the stub**: the header of `<src>/_units/uNN-*.md` (Shape, Question, Scope, Intentionally not covered, Candidate entries) and the `## To prepare` points; `<src>/_meta/{source,map,outline,glossary}.md`; `_config/learner.md` (used to choose worked examples; ignore if missing). `studykit repo status --source <src>` to note the commit and whether it is a shallow clone.
+2. **Trace the code** ("Intentionally not covered" in the stub takes priority: when the stub says a part belongs to another unit, here only list the call site's `path:line` as a location and do not expand):
+   - Trace units: start from the candidate entries and follow the call chain layer by layer with `repo show`, using `repo grep` to find callee definitions, implementation classes, overloads, and callback registration points, until the unit's question can be answered completely. Follow every branch (e.g., hit/miss, resize/no resize, fast path/slow path).
+   - Mechanism units: read all fields, constructors, core methods, and helper methods of the related structures, and who calls them and when (`repo grep` for call sites).
+   - For both, read the related tests (`repo grep` for class and method names in test directories); what behavior the tests pin is also a point.
+   - Read design notes in comments, cited papers, issues, JEP/KIPs, and design docs in the repository's docs. When history exists, run `repo history --lines` on key code sections and read commit messages.
+3. **Find theoretical sources** (required for mechanism units, optional for trace units): which established theory or algorithm does the code implement. If network tools are available, look up the original source (paper, spec, official design doc) and pick the highest per source ranking; note the mapping between paper concepts and code, and where the implementation differs from the paper.
+   - Prefer fetching HTML versions (arXiv `ar5iv.labs.arxiv.org/html/<number>`, official docs pages); PDF links often come back as undecoded binary.
+   - If the search tool returns something like "no web search tool", or multiple fetches fail to get the body text, do not treat it as found: use the sources found in code comments and repository docs instead, and mark "not verified online"; for numbers given in code comments (e.g., confidence, error bounds) with no original source found, write truthfully "only found in code comments".
+4. **Split stations**: split naturally by the complexity of the chain or mechanism; there is no fixed station count (1 to 3 stations is normal for little content); use 1 to 3 code excerpts per station and about 10 to 20 minutes as a reference for splitting. Split a station that is too large, merge ones that are too fragmented.
+5. **Prepare each station's material**:
+   - **Point list**: every branch, field, constant and magic number, invariant, concurrency primitive (lock, CAS, volatile, memory barrier), and reason stated in comments in this station's code—one item per entry. Teaching checks coverage against this list, so err on more rather than missing.
+   - **Worked input**: a concrete, small, illustrative input (e.g., "capacity 4, access A B A C D A in order") and the expected result hand-computed per the code; also prepare a set of boundary inputs (empty, overflow, concurrency interleaving). Write the worked table in the guide's "Mechanism" layer (Step, Code line, Variable, Value, Explanation), with the ASCII state diagram immediately after; every step must map to a specific code line. **Every numeric conclusion in the worked table must be calculated per the actual code** (hash, bit operations, index, capacity, count; a temporary script may be used), not written from impression; any placement assertion such as "happens to land at the same spot" or "definitely different" must be verified by computing at least one input; if it cannot be computed, rewrite it as "may" or delete it.
+   - **Seven layers**: Purpose, Mechanism, Why, Counterfactual, Boundaries and failure modes, Cost, Evolution. If a layer has nothing to teach, write "none at this station"; the Counterfactual must name a concrete scenario ("remove this CAS; when two threads put the same key at the same time...").
+   - Write inferences uniformly as "inference, confidence high/medium/low"; count them in the report by this tag. "Points total" is the sum of numbered items in each station's "Points" list.
+6. **Write the guide**: complete `_units/uNN-*.md` per the profile format. Keep the header lines (change `Prep:` to `prepared <today> @<short commit>`), delete the `## To prepare` section, and write the principle overview, overview (numbered steps or structure overview + Mermaid sequence/structure diagram), stations, invariants, related tests, experiment ideas (each with the question to verify, method, expected phenomenon, and best station), to explore, and sources. Code excerpts only where line-by-line explanation is needed, at most 15 lines each, labeled `path:start-end`.
+7. **Verify citations**: `studykit repo check-refs --source <src> --file <guide>`, fix until it passes.
+8. **Write back**: append new terms to `_meta/glossary.md` (write first occurrence as `uNN path:line`; do not repeat existing ones); run `studykit progress set --source <material name> --unit uNN --status prepared`; append `## Prepare uNN` to `sessions/<today>.md`: station count, points total, theoretical sources, inference count, and places needing online verification or history completion.
 
-## 返回给调用者(不超过 10 行)
-导读路径、站点清单(每站一行标题)、要点总数、原理来源(有无、是否联网核对)、推断条数与其中低置信度的条数、建议的观察实验(1 到 3 个)、`check-refs` 结果、需要用户决定的事(补历史、联网核对等)。
+## Report back to the caller (no more than 10 lines)
+Guide path, station list (one title per line), points total, theoretical sources (present or not, verified online or not), inference count and how many of them are low-confidence, suggested observation experiments (1 to 3), `check-refs` result, items needing a user decision (completing history, online verification, etc.).

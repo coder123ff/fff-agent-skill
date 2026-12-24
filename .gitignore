@@ -5,10 +5,10 @@ __pycache__/
 .pytest_cache/
 *.egg-info/
 
-# uv 构建与开发环境
+# uv build and development environment
 skills/study/study/tool/studykit/dist/
 skills/study/study/tool/studykit/.venv/
 
-# 本地杂项
+# Local misc files
 .tmp/
 .claude/settings.local.json

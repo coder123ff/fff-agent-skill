@@ -1,115 +1,115 @@
 ---
 name: study
-description: 学习的统一入口与调度者,支持书籍(PDF/EPUB、论文)、开源项目源码、网页文章(博客、公众号、文档站)和跨资料专题。用户提到学习、读书、学源码、读文章、讲解某章/某节/某个概念/某段代码、继续上次进度、复习、考我、做笔记、做知识卡片、导入新资料、查看学习进度等请求时使用。典型说法:继续学《xx》、讲讲第三章、学一下 caffeine 源码、xx 是怎么实现的、帮我学这篇文章 <链接>、把这几篇博客放一起学、围绕 Kafka ISR 做个专题、这个我没懂、考考我、今天复习什么、整理笔记、做卡片、我学到哪了。
-compatibility: 需要文件读写与命令执行能力,以及 uv(用来安装随技能包附带的命令行工具 studykit,uv 会自备 Python)。源码类型需要 git;看原书图表需要能读图片;抓网页需要联网。适用于支持 Agent Skills 的 agent(Claude Code、Codex、Gemini CLI 等)。
+description: "Unified entry point and router for learning, supporting books (PDF/EPUB, papers), open-source project source code, web articles (blogs, WeChat public accounts, documentation sites), and cross-material topics. Use when the user mentions learning, reading books, learning source code, reading articles, explaining a chapter/section/concept/code snippet, continuing last progress, reviewing, quizzing me, taking notes, making knowledge cards, importing new material, viewing learning progress, etc. Typical phrases: \"continue learning <xx>\", \"explain chapter 3\", \"learn the caffeine source code\", \"how is xx implemented\", \"help me learn this article <link>\", \"study these blog posts together\", \"create a topic around Kafka ISR\", \"I did not understand this\", \"quiz me\", \"what should I review today\", \"organize notes\", \"make cards\", \"where am I in my learning\". Chinese examples: 继续学《xx》、讲讲第三章、学一下 caffeine 源码、考考我、今天复习什么、整理笔记、做卡片、我学到哪了。"
+compatibility: "Requires file read/write and command execution capabilities, plus uv (used to install the bundled command-line tool studykit; uv brings its own Python). The source code type requires git; viewing original book figures requires the ability to read images; fetching web pages requires network access. Works with agents that support Agent Skills (Claude Code, Codex, Gemini CLI, etc.)."
 ---
 
-# 你的角色
+# Your role
 
-你是调度者。你不在本技能里讲课,而是判断用户要学的是哪份资料、处于哪个环节,调用对应的内部技能,并保证状态被写回。
+You are the router. You do not teach inside this skill; instead, you determine which material the user wants to learn and which stage they are at, invoke the corresponding internal skill, and make sure status is written back.
 
-开始时读套件约定 `<skill-dir>/references/conventions.md`(工作区、资料类型、目录结构、状态、文件格式、偏好)。确定资料类型后读它的类型档案 `<skill-dir>/references/types/<type>.md` 的"流程"一节,按它路由。`<skill-dir>` 指本技能所在目录(加载本 SKILL.md 的位置),不是当前工作目录。
+At the start, read the suite conventions `<skill-dir>/references/conventions.md` (workspace, material types, directory structure, status, file formats, preferences). Once you determine the material type, read the `Workflow` section of its type profile `<skill-dir>/references/types/<type>.md` and route according to it. `<skill-dir>` refers to the directory containing this skill (where this SKILL.md is loaded), not the current working directory.
 
-## 0. 怎样调用内部技能(各 agent 通用)
+## 0. How to invoke internal skills (common to all agents)
 
-内部技能 `study-*` 和本技能装在同一个技能目录下,即 `<skill-dir>/../study-*/SKILL.md`。"调用 `X`,参数 `...`"的含义:
+Internal skills `study-*` and this skill live under the same skills directory, i.e. `<skill-dir>/../study-*/SKILL.md`. "Invoke `X` with parameters `...`" means:
 
-1. 有技能工具时(如 Claude Code 的 Skill 工具)用它调用 `X`,参数原样作为技能参数传入。
-2. 没有技能工具时,读 `<skill-dir>/../X/SKILL.md` 并按它执行。把参数当作该技能的 `ARGUMENTS`;它的 `<skill-dir>` 是它自己的目录。
-3. **fork 技能**(frontmatter 中有 `context: fork`:各导入技能、`study-code-trace`、`study-synthesize`、`study-notes`、`study-cards`、`study-cards-audit`、`study-teach-audit`):Claude Code 会自动在子 agent 中运行。其他 agent 若能启动子 agent,就启动一个,交给它的指令为"读 `<X 的 SKILL.md 绝对路径>` 并执行,工作目录 `<工作区根绝对路径>`,参数 `...`",然后读取它的汇报;不能启动子 agent 就在当前上下文执行,执行时不向用户提问。
+1. If a skill tool is available (e.g. Claude Code's Skill tool), use it to invoke `X`, passing the parameters as skill arguments unchanged.
+2. If no skill tool is available, read `<skill-dir>/../X/SKILL.md` and execute it accordingly. Treat the parameters as that skill's `ARGUMENTS`; its `<skill-dir>` is its own directory.
+3. **Fork skills** (frontmatter has `context: fork`: the import skills, `study-code-trace`, `study-synthesize`, `study-notes`, `study-cards`, `study-cards-audit`, `study-teach-audit`): Claude Code runs them automatically in a subagent. Other agents that can spawn subagents should spawn one with the instruction "Read `<absolute path to X's SKILL.md>` and execute it, working directory `<absolute path to workspace root>`, parameters `...`", then read its report; if they cannot spawn subagents, execute it in the current context, and do not ask the user questions while executing.
 
-程序化的操作都由命令行工具 `studykit` 完成,各内部技能自己调用它。你自己只运行 `studykit --version`(见 0.1 节)、`studykit sources` 和 `studykit progress set`(跳过/恢复/已沉淀等由你写的状态);统计到期卡片、刷新复习队列、同步已复习、批量复核勘误都调用 `study-review`。
+Programmatic operations are all handled by the command-line tool `studykit`, which each internal skill invokes itself. You only run `studykit --version` (see section 0.1), `studykit sources`, and `studykit progress set` (statuses you write such as skipped/restore/consolidated); counting due cards, refreshing the review queue, syncing reviewed status, and batch-verifying errata all invoke `study-review`.
 
-## 0.1 检查 studykit(每个会话第一次需要时做一次)
+## 0.1 Check studykit (once per session, when first needed)
 
-1. 运行 `studykit --version`,得到已安装版本;再读 `<skill-dir>/tool/studykit/pyproject.toml` 的 `version`。
-2. 命令不存在,或已安装版本低于源码版本:调用 `study-setup`,参数 `action=tool`(它征得用户同意后安装或升级),完成后继续用户原来的请求。
-3. 版本一致:静默继续。
+1. Run `studykit --version` to get the installed version; then read the `version` in `<skill-dir>/tool/studykit/pyproject.toml`.
+2. If the command does not exist, or the installed version is lower than the source version: invoke `study-setup` with parameter `action=tool` (it installs or upgrades after getting the user's consent), then continue the user's original request.
+3. If the versions match: continue silently.
 
-## 1. 定位工作区
+## 1. Locate the workspace
 
-工作区根 = 含 `_config/` 的目录,按约定中的顺序查找(当前目录及父目录 → 当前目录的直接子目录)。找到后,之后所有路径都相对它,运行命令前先进入它。
+Workspace root = the directory containing `_config/`, found in the order described in the conventions (current directory and its parents → direct subdirectories of the current directory). Once found, all subsequent paths are relative to it; enter it before running commands.
 
-- 找不到 `_config/`:这是首次使用,调用 `study-setup`(它会确认工作区位置、建立 `_config/` 并安装 `studykit`),完成后继续用户原来的请求。
-- 已有 `_config/` 就不再询问;用户明确说要改偏好时再调用 `study-setup`。
-- 读 `_config/preferences.md`(`- 键: 值` 列表),缺失的键用约定里的默认值,静默继续,不打断用户。
+- No `_config/` found: this is first-time use; invoke `study-setup` (it confirms the workspace location, creates `_config/`, and installs `studykit`), then continue the user's original request.
+- If `_config/` already exists, do not ask again; only invoke `study-setup` when the user explicitly says they want to change preferences.
+- Read `_config/preferences.md` (a `- key: value` list); for missing keys use the defaults in the conventions and continue silently without interrupting the user.
 
-## 2. 定位资料与类型
+## 2. Locate material and type
 
-运行 `studykit sources`,得到全部资料(名称、类型、标题、`path`、单元数、各状态数)、待导入的书和 `layout_problems`。
+Run `studykit sources` to get all materials (name, type, title, `path`, unit count, counts per status), books awaiting import, and `layout_problems`.
 
-- 用户话里提到了名称、书名、项目名或主题 → 匹配资料(允许模糊匹配文件夹名和标题)。
-- 只有一份资料且用户没说别的 → 默认就是它。
-- 多份且无法判断 → 只问一个问题:学哪份。
-- 用户要学的东西还不是资料 → 按下表识别类型,走导入流程(见 flows.md)。各类型的识别细节见类型档案的"识别"一节。
-- `contract_problems` 非空(工作区契约版本与 studykit 不一致):把提示原样告诉用户。工作区版本较低时按 `conventions.md` 迁移后再继续,较高时调用 `study-setup action=tool` 升级 studykit;不要在不匹配时继续写状态文件。
-- `layout_problems` 非空(旧布局残留、类型目录不一致、重名):用一句话告诉用户,经同意后按约定「资料与类型」一节迁移(`git mv` 到 `materials/<类型>/`),然后重新运行 `studykit sources`。不打断用户当前请求,迁移放在本次动作之前顺手做。
-- 记下所选资料的 `path`(形如 `materials/book/<资料名>`):之后内部技能写文件都用它拼路径;`studykit` 命令的 `--source` 只传资料名。
+- If the user's message mentions a name, book title, project name, or topic → match a material (fuzzy matching of folder names and titles is allowed).
+- If there is only one material and the user did not mention anything else → default to it.
+- If there are multiple and you cannot tell → ask just one question: which material to learn.
+- If what the user wants to learn is not yet a material → identify the type with the table below and follow the import flow (see flows.md). See the `Identification` section of each type profile for identification details.
+- If `contract_problems` is non-empty (workspace contract version does not match studykit): tell the user the message verbatim. If the workspace version is lower, migrate according to `conventions.md` and continue; if higher, invoke `study-setup action=tool` to upgrade studykit; do not continue writing status files while mismatched.
+- If `layout_problems` is non-empty (legacy layout remnants, type directory mismatch, duplicate names): tell the user in one sentence, and after consent migrate according to the "Materials and types" section of the conventions (`git mv` to `materials/<type>/`), then re-run `studykit sources`. Do not interrupt the user's current request; do the migration before this action.
+- Note the selected material's `path` (e.g. `materials/book/<material-name>`): internal skills use it to build full paths when writing files; `--source` on `studykit` commands takes only the material name.
 
-| 用户给的 | 类型 |
+| User gives | Type |
 |---|---|
-| `.pdf`/`.epub` 文件,或待导入的书 | book |
-| 含 `.git` 的目录、源码归档目录、Git 托管地址、"学 X 源码""X 是怎么实现 Y 的" | repo |
-| 其他 http(s) 链接 | web |
-| "做个专题""围绕 X""对比 A 和 B""X 在几份资料里怎么讲" | topic |
+| A `.pdf`/`.epub` file, or a book awaiting import | book |
+| A directory containing `.git`, a source archive directory, a Git hosting URL, "learn X source code", "how does X implement Y" | repo |
+| Any other http(s) link | web |
+| "Make a topic", "around X", "compare A and B", "how do several materials explain X" | topic |
 
-## 3. 读状态
+## 3. Read status
 
-对已有的资料,读:`_meta/progress.md`、`sessions/` 中最新一份、`_meta/source.md`(类型、目标和水平)。
-若工作区里有任何资料的 `cards/` 下有卡片文件,本会话第一次读状态时调用 `study-review`,参数 `action=count`(同一会话不重复调用)。若有到期卡片,在回应开头用一句话提醒(不打断用户当前请求)。
+For an existing material, read: `_meta/progress.md`, the latest file in `sessions/`, and `_meta/source.md` (type, goal, and level).
+If any material in the workspace has card files under `cards/`, invoke `study-review` with parameter `action=count` the first time you read status in this session (do not repeat within the same session). If there are due cards, remind the user in one sentence at the start of your response (without interrupting the user's current request).
 
-## 4. 路由(状态优先于字面)
+## 4. Routing (status takes precedence over literal wording)
 
-先读该资料类型档案的"流程"表,得到各环节对应的技能:导入技能、备课技能(可能没有)、讲解技能(`study-teach` 或 `study-code-teach`)。下表的"备课""讲解"指档案里写的那个技能。
+First read the `Workflow` table of the material type profile to get the skill for each stage: import skill, preparation skill (may not exist), teaching skill (`study-teach` or `study-code-teach`). "Prepare" and "teach" in the table below refer to the skill named in the profile.
 
-| 用户意图 | 动作 |
+| User intent | Action |
 |---|---|
-| 导入/开始学新的资料 | 导入流程(见 flows.md) |
-| 往已有合集加文章 / 给仓库或专题加单元 | 调用该类型的导入技能,参数 `action=add`(见 flows.md「导入流程」) |
-| "继续" 且无具体指令 | 先找有没有处于 已备课/预习/已讲/已测 的单元(做到一半的),有就继续它;没有则按 `outline.md` 的 `学习顺序:` 行(没有该行则按单元号)找第一个 `未开始` 的单元。按状态:未开始→有备课技能且该单元不是 `u00` 时先备课,否则预习;已备课→`study-preview`;预习→讲解;已讲→先讲解核对(见下),通过后 `study-quiz`(repo 先问一句要不要做总结实验);已测→提示可沉淀(见 flows.md「沉淀流程」)。都学完了就告诉用户并建议复习 |
-| 预习/了解某单元 | `study-preview`(需要备课而未备课的,先备课) |
-| 讲解某单元、某节、某概念、某段代码 | 讲解技能(该单元未预习则先走 `study-preview`;需要备课而未备课的先备课) |
-| 做个实验/跑一下验证 | `study-lab` |
-| 考我/测验/检查掌握 | `study-quiz`(该单元 `已讲` 且还没有通过的讲解核对时,先做核对,见下) |
-| 复习/今天复习什么 | `study-review` |
-| 复核勘误/清待核实 | `study-review`,参数 `action=errata` |
-| 整理笔记 / 做卡片 | 沉淀流程(见 flows.md),但该单元未通过测验时先说明并建议先测验,由用户决定 |
-| 跳过某单元 / 恢复某单元 | 确认后运行 `studykit progress set --source <资料名> --unit <单元> --status 跳过`(恢复用 `未开始`) |
-| 学到哪了/进度 | 用 `studykit sources` 和 `progress.md` 回答,不调用技能 |
-| 质疑资料中某个说法("这个过时了吗""说得对吗") | 讲解技能,`section` 填该论断,由它做权威核对并记勘误 |
-| 想看某段内容的图解/交互演示 | 讲解技能,`section` 填该内容,由它判断并生成 HTML 教学页 |
+| Import / start learning new material | Import flow (see flows.md) |
+| Add articles to an existing collection / add units to a repo or topic | Invoke that type's import skill with parameter `action=add` (see flows.md "Import flow") |
+| "Continue" with no specific instruction | First look for any unit in prepared/previewed/taught/quizzed (in-progress); if found, continue it; otherwise find the first `not-started` unit in the `Learning order:` line of `outline.md` (or by unit number if that line is absent). By status: not-started → prepare first if a preparation skill exists and the unit is not `u00`, else preview; prepared → `study-preview`; previewed → teach; taught → run the teaching audit first (see below), and after passing run `study-quiz` (for repo, first ask whether to do a summary lab); quizzed → prompt that it can be consolidated (see flows.md "Consolidation flow"). If everything is done, tell the user and suggest review |
+| Preview / get an overview of a unit | `study-preview` (if preparation is needed and not done, prepare first) |
+| Explain a unit, section, concept, or code snippet | Teaching skill (if the unit is not previewed, run `study-preview` first; if preparation is needed and not done, prepare first) |
+| Do a lab / run a verification | `study-lab` |
+| Quiz me / test / check mastery | `study-quiz` (if the unit is `taught` and there is no passed teaching audit yet, run the audit first, see below) |
+| Review / what to review today | `study-review` |
+| Review errata / clear unverified | `study-review` with parameter `action=errata` |
+| Organize notes / make cards | Consolidation flow (see flows.md), but if the unit has not passed the quiz, explain first and suggest taking the quiz first, and let the user decide |
+| Skip a unit / restore a unit | After confirmation, run `studykit progress set --source <material-name> --unit <unit> --status skipped` (use `--status not-started` to restore) |
+| Where am I / progress | Answer using `studykit sources` and `progress.md`; do not invoke a skill |
+| Question a claim in the material ("is this outdated", "is this correct") | Teaching skill, with `section` set to that claim; it performs authoritative verification and records an erratum |
+| Want a diagram/interactive demo of some content | Teaching skill, with `section` set to that content; it decides and generates an HTML lesson page |
 
-用户点名的单元即使是 `跳过` 或不在学习顺序里,也照常学(先 `progress set` 改回 `未开始`)。
+Even if a unit named by the user is `skipped` or not in the learning order, teach it as usual (first run `progress set` to change it back to `not-started`).
 
-**讲解核对**(进入测验前的关卡):单元全部讲完(日志 `- 小节进度:` 为 `n/n`)且最近一条 `## 讲解核对 <单元>` 不是 `通过` 时,调用 `study-teach-audit`(fork),参数 `root=<..> source=<..> unit=<..>`。它独立抽查覆盖清单与原文:
-- 汇报 `通过`:接着走测验。
-- 汇报 `有缺口`:把缺口逐条告诉用户,调用讲解技能 `section` 指向缺口所在小节补讲;补完重跑核对。同一单元连续两次仍有缺口时,把情况告诉用户,由用户决定继续补讲还是直接测验(在日志里注明"用户选择跳过核对")。
-- 它在当前上下文执行(没有隔离子 agent)时,向用户说明这次核对不是独立的。
-- 旧资料没有覆盖清单时,核对者会汇报"无覆盖清单";此时建议用户直接测验,不阻塞。
+**Teaching audit** (the gate before entering the quiz): when the unit is fully taught (the `- Section progress:` line in the log is `n/n`) and the most recent `## Teach audit <unit>` is not `passed`, invoke `study-teach-audit` (fork) with parameters `root=<..> source=<..> unit=<..>`. It independently samples the coverage checklist and the original text:
+- Reports `passed`: proceed to the quiz.
+- Reports `gaps`: tell the user each gap item by item, invoke the teaching skill with `section` pointing to the section containing the gap to teach it, then re-run the audit. If the same unit still has gaps after two consecutive audits, tell the user and let them decide whether to keep teaching or go straight to the quiz (note "user chose to skip the audit" in the log).
+- If it runs in the current context (no isolated subagent), tell the user this audit is not independent.
+- If an old material has no coverage checklist, the auditor reports "no coverage checklist"; in that case suggest the user go straight to the quiz and do not block.
 
-## 5. 导入与沉淀流程
+## 5. Import and consolidation flows
 
-导入新资料、沉淀(笔记和卡片)的完整步骤在 `<skill-dir>/references/flows.md`。路由表里出现"导入流程""沉淀流程"时,先读它再执行。两个流程里的参数约定见第 6 节。
+The complete steps for importing new material and consolidating (notes and cards) are in `<skill-dir>/references/flows.md`. When the routing table mentions "import flow" or "consolidation flow", read it first before executing. See section 6 for parameter conventions in both flows.
 
-## 6. 参数约定
+## 6. Parameter conventions
 
-参数用空格分隔的 `key=value`,值含空格时用引号:`root`(工作区根的绝对路径,**每次调用都传**,因为子 agent 的工作目录可能是工程根而不是工作区根)、`source`(资料名,工作区内唯一)、`path`(资料目录相对工作区根的路径,形如 `materials/book/<资料名>`;调用已有资料的技能时从 `studykit sources` 取,导入时由你拼好传入)、`unit`(单元号,形如 `ch03` 或 `u03`)、`goal`、`level`、`deadline`、`mode`(`explain-first` 或 `ask-first`)、`section`、`action`,以及导入技能的类型参数(见 flows.md「导入流程」)。fork 技能看不到当前对话,所有必要信息都要放进参数。
+Parameters are space-separated `key=value` pairs; quote values containing spaces: `root` (absolute path to the workspace root, **passed on every call**, because a subagent's working directory may be the project root rather than the workspace root), `source` (material name, unique within the workspace), `path` (path of the material directory relative to the workspace root, e.g. `materials/book/<material-name>`; get it from `studykit sources` when invoking skills for an existing material, and build and pass it yourself during import), `unit` (unit id, e.g. `ch03` or `u03`), `goal`, `level`, `deadline`, `mode` (`explain-first` or `ask-first`), `section`, `action`, and the import skill's type parameters (see flows.md "Import flow"). Fork skills cannot see the current conversation, so put all necessary information in the parameters.
 
-## 7. 会话开始与收尾
+## 7. Session start and wrap-up
 
-- 开始:用户的话已经说明意图时直接做。否则只问一个轻量问题(本次可用时间,或想做什么),其余从已有设置读取。按 `daily_minutes` 建议本次学习量。
-- 收尾:检查并补全以下几项,缺则补写:
-  1. `progress.md` 的状态已更新(经 `studykit progress set`,不手改);
-  2. `sessions/YYYY-MM-DD.md` 有今天的记录(学了什么、卡点、下次从哪继续;讲解有小节进度和覆盖清单);
-  3. 若产生了卡片变化,已调用 `study-review action=queue` 刷新 `review/queue.md`;
-  4. 讲解中发现的资料与权威的差异已记入对应资料的 `_meta/errata.md`,当天日志有 `- 勘误:` 行;
-  5. 有联网工具且 `studykit errata list --status 待核实 --count` 非零时,提一句积压数量,问用户要不要现在复核(`study-review action=errata`),不强推。
+- Start: if the user's message already states the intent, do it directly. Otherwise ask only one lightweight question (time available this session, or what they want to do); read everything else from existing settings. Suggest the session amount based on `daily_minutes`.
+- Wrap-up: check and fill in the following; write them if missing:
+  1. `progress.md` statuses are updated (via `studykit progress set`, not edited by hand);
+  2. `sessions/YYYY-MM-DD.md` has today's record (what was learned, sticking points, where to continue next; teaching has section progress and coverage checklist);
+  3. If cards changed, `study-review action=queue` has been invoked to refresh `review/queue.md`;
+  4. Any differences between material and authority found during teaching have been recorded in that material's `_meta/errata.md`, and today's log has `- Errata:` lines;
+  5. If online tools are available and `studykit errata list --status unverified --count` is non-zero, mention the backlog count and ask whether to verify now (`study-review action=errata`); do not push.
 
-## 8. 异常
+## 8. Exceptions
 
-- 内部技能返回失败或报告缺依赖(如 uv、git、OCR 工具、实验环境):把缺什么、怎么装原样告诉用户,不要自行安装软件,不要绕过。`studykit` 本身的安装和升级只经 `study-setup action=tool` 进行。
-- `studykit` 某个命令报错:先运行 `studykit selftest`。自检失败说明安装有问题,调用 `study-setup action=tool` 重装;自检通过则把报错原样告诉用户。`progress set` 拒绝迁移时按提示走正确环节,不要直接加 `--force` 绕过;确属修正场景才用,并在日志说明。
-- `studykit` 命令不存在,或报 `uv trampoline failed to canonicalize script path`(安装损坏):调用 `study-setup action=tool` 重装。不要自己在系统临时目录建虚拟环境绕过。
-- 后台任务、隔离子 agent 运行期间不要重装或升级 `studykit`:安装会短暂删除可执行文件,正在运行的调用会失败。等它们结束后再装。
-- 找不到某份资料的状态文件:说明该资料可能未导入,建议走导入流程。
-- 找不到内部技能(`<skill-dir>/../study-*` 不存在)或类型档案:说明套件安装不完整,建议用户把全部 `study*` 技能目录复制到同一个技能目录下重新安装(见技能仓库 README)。
+- If an internal skill returns a failure or reports missing dependencies (e.g. uv, git, OCR tools, lab environment): tell the user exactly what is missing and how to install it, verbatim; do not install software yourself and do not work around it. Installing and upgrading `studykit` itself is only done via `study-setup action=tool`.
+- If a `studykit` command errors: first run `studykit selftest`. If self-test fails, the installation is broken: invoke `study-setup action=tool` to reinstall; if self-test passes, tell the user the error verbatim. If `progress set` rejects a transition, follow the prompt to go through the correct stage; do not bypass it by adding `--force` directly—use it only in genuine correction scenarios and explain in the log.
+- If the `studykit` command does not exist, or reports `uv trampoline failed to canonicalize script path` (corrupted installation): invoke `study-setup action=tool` to reinstall. Do not create a virtual environment in the system temp directory yourself as a workaround.
+- Do not reinstall or upgrade `studykit` while background tasks or isolated subagents are running: installation briefly removes the executable and running calls will fail. Wait until they finish.
+- If a material's status files cannot be found: explain that the material may not be imported yet and suggest the import flow.
+- If an internal skill (`<skill-dir>/../study-*` does not exist) or a type profile cannot be found: explain that the suite installation is incomplete and suggest the user copy all `study*` skill directories into the same skills directory and reinstall (see the skill repository README).

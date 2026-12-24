@@ -1,14 +1,14 @@
-# 讲解核对和卡片审核交给独立子 agent
+# Independent teaching audits and card audits run in forked subagents
 
-**讲解核对**(`study-teach-audit`)和卡片审核(`study-cards-audit`)用 `context: fork` 在不共享对话上下文的子 agent 里运行,回到原文独立验证,不信任写的一方给出的覆盖清单或卡片。没有子 agent 能力的环境里在当前上下文执行,并向用户说明这次核对不是独立的。
+The **teaching audit** (`study-teach-audit`) and card audit (`study-cards-audit`) run with `context: fork` in a subagent that does not share the conversation context, going back to the source independently instead of trusting the coverage checklist or cards produced by the writer. In environments without subagent support, they run in the current context and tell the user that this audit is not independent.
 
 ## Considered Options
 
-- 讲解或出卡的技能自检:写的一方带着同一套理解检查自己,容易漏掉同样的盲点。否决。
-- 只在用户要求时才做独立核对:核对是进入测验和沉淀的关卡,不能依赖用户想起来。否决。
+- Have the teaching or card skill self-check: the writer checks its own work with the same understanding and misses the same blind spots; rejected.
+- Only run independent audits when the user asks: the audits are gates before quizzes and consolidation and cannot depend on the user remembering; rejected.
 
 ## Consequences
 
-- 参数必须自包含(`root`、`source`、`unit` 等每次都传),因为 fork 技能看不到对话。
-- 不同 agent 的 fork 能力不同,降级路径要在汇报里标明。
-- 每个单元多两次子 agent 调用,成本更高。
+- Parameters must be self-contained (`root`, `source`, `unit`, etc. passed every time), because forked skills cannot see the conversation.
+- Fork capabilities differ across agents; the fallback path must be stated in the report.
+- Two extra subagent calls per unit increase cost.

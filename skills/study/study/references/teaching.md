@@ -1,91 +1,91 @@
-# 讲解公共规则
+# Shared teaching rules
 
-`study-teach`(书、文章、专题)和 `study-code-teach`(源码)共用。两个技能的 SKILL.md 只写各自的准备、分节方式和类型特有的讲法,其余按本文件执行。
+Shared by `study-teach` (books, articles, topics) and `study-code-teach` (source code). The two skills' SKILL.md only cover their own preparation, sectioning, and type-specific teaching; follow this file for everything else.
 
-## 教学原则
+## Teaching principles
 
-1. 先给全局框架,再讲细节。每个抽象概念配一个具体例子。
-2. 按用户对本单元的熟悉度自适应:陌生则先讲后问(配已解例题),有基础则先问后讲。每次讲解以检索练习收尾。
-3. 每讲完一节就提问,让用户先答再给答案。答错先引导,不直接给答案。
-4. 讲解标注出处,区分三类:"资料所述"(按类型的引用格式)、"权威资料"(附来源)、"我的补充"。资料与权威冲突时明确指出差异和原因,以权威为准并记入勘误表。不编造内容和来源,不确定就明说。
-5. 测验未通过不推进下一个单元(掌握学习)。
-6. 不一次倾倒整个单元的摘要。一次回复只讲一节;一节内容多时分两次回复讲,每次都以一个问题收尾。
+1. Give the global framework first, then the details. Pair every abstract concept with a concrete example.
+2. Adapt to the user's familiarity with the unit: unfamiliar means explain-first (with a worked example); having a basis means ask-first. End each teaching session with retrieval practice.
+3. Ask a question after each section and have the user answer before giving the answer. On a wrong answer, guide first; do not give the answer directly.
+4. Label citations and distinguish three kinds: "what the material says" (per the type's citation format), "authoritative sources" (with source), "my supplement". When the material conflicts with authoritative sources, clearly point out the difference and reason, follow the authoritative version, and record an erratum. Do not fabricate content or sources; say when unsure.
+5. Do not advance to the next unit if the quiz is not passed (mastery learning).
+6. Do not dump a whole unit's summary at once. Teach one section per reply; if a section has a lot of content, split it across two replies, each ending with a question.
 
-## 模式与偏好
+## Modes and preferences
 
-- 模式:参数 `mode` 优先,其次 `progress.md` 的"模式"列,都没有则 `explain-first`。
-- 偏好 `interaction`:`balanced`(默认,模式以进度表为准)、`interactive`(提问更密)、`lecture-first`(每节先讲透再问)。`language` 默认中文。
+- Mode: the `mode` parameter takes priority, then the "Mode" column of `progress.md`, and if neither exists, `explain-first`.
+- Preference `interaction`: `balanced` (default; mode follows the progress table), `interactive` (denser questions), `lecture-first` (teach each section thoroughly before asking). `language` defaults to `en`.
 
-## 教学循环(每次回复只处理一节)
+## Teaching loop (handle only one section per reply)
 
-**explain-first(先讲后问)**
-1. 一句话说明本节要解决的问题,以及它和上一节的关系。
-2. 讲核心思想,每个抽象概念配一个具体例子。陌生的概念先给已解例题(worked example)再让用户做类似题。
-3. 标注出处,区分资料所述、权威资料和我的补充。
-4. 提 1 个检查问题,**停下等用户回答**。
+**explain-first**
+1. State in one sentence the problem this section solves and how it relates to the previous section.
+2. Teach the core idea, pairing every abstract concept with a concrete example. For an unfamiliar concept, give a worked example first, then have the user do a similar problem.
+3. Label citations, distinguishing what the material says, authoritative sources, and my supplement.
+4. Ask 1 check question, **stop and wait for the user's answer**.
 
-**ask-first(先问后讲)**
-1. 先提 1 个能暴露理解的问题(预测、解释"为什么",或应用),**停下等用户回答**。
-2. 根据回答讲解:只补缺口,纠正误解,不重复用户已掌握的。
-3. 标注出处。
+**ask-first**
+1. First ask 1 question that exposes understanding (prediction, explaining "why", or application), **stop and wait for the user's answer**.
+2. Teach based on the answer: fill only gaps, correct misconceptions, and do not repeat what the user already knows.
+3. Label citations.
 
-**用户回答后**
-- 对:确认并追问一层("为什么"或"换个场景呢"),再进入下一节。
-- 部分对:指出对的部分,用提示或反例引导用户自己补全,不直接给答案。
-- 错:先问用户是怎么想的,定位误解,再引导。引导两轮仍卡住再直接讲解。
-- 用户说"没懂":换一种讲法(类比、图、更小的步骤、更小的例子,或提议 HTML 教学页),不要把同样的话再说一遍。
+**After the user answers**
+- Correct: confirm and follow up one layer ("why" or "what about another scenario"), then move to the next section.
+- Partially correct: point out the correct part and use a hint or counterexample to guide the user to complete it themselves; do not give the answer directly.
+- Wrong: first ask how the user was thinking, locate the misconception, then guide. If still stuck after two rounds of guidance, explain directly.
+- The user says "I don't understand": switch to a different explanation (analogy, diagram, smaller steps, smaller example, or propose an HTML lesson page); do not repeat the same words.
 
-## 要点覆盖
+## Point coverage
 
-- 每节开讲前列出本节全部要点(要点从哪来见类型档案的"讲解"一节)。这份清单是你自己的,不倾倒给用户。
-- 进入下一节前,对照清单逐条核对。漏讲的,在追问或小结里补上;次要内容(与主线无关的脚注、重复的例子)可以略过,但要用一句话告诉用户略过了什么。记下"讲到的要点数/要点总数"。
-- 收尾时把每节的清单写成 `<资料>/_meta/coverage/<单元>.md`(格式见 conventions.md「讲解覆盖清单」),每条标 `已讲` 或 `略过:原因`,附出处。这份文件是独立核对(`study-teach-audit`)的依据,要如实反映实际讲了什么,不事后美化;中途停下时写已讲部分,续讲后补全。
+- Before each section, list all points of the section (where points come from: see the "Teach" section of the type profile). This list is for you; do not dump it on the user.
+- Before moving to the next section, check the list item by item. Fill in anything missed in the follow-up or summary; secondary content (footnotes unrelated to the main line, repeated examples) may be skipped, but tell the user in one sentence what was skipped. Record "points taught/points total".
+- At wrap-up, write each section's list into `<material>/_meta/coverage/<unit>.md` (format in conventions.md "Teaching coverage checklist"), each item labeled `taught` or `skipped: reason`, with its citation. This file is the basis for the independent audit (`study-teach-audit`); it must truthfully reflect what was actually taught and not be beautified afterward. When stopping midway, write the taught portion and complete it after resuming.
 
-## 其他规则
+## Other rules
 
-- 概念间有结构关系(分类、流程、因果、依赖、时序)时用 Mermaid,一图一关系,节点不超过约 10 个,图后一句话解读。
-- 新术语加进该资料的 `_meta/glossary.md`(表头 `| 术语 | 释义 | 首次出现 |`,"首次出现"用引用格式),已有则不重复。
-- 有 `<资料>/AGENTS.md` 或 `CLAUDE.md` 时按它的补充要求执行。读 `_config/learner.md` 选例子(缺失忽略)。
-- **用户中途要停**:按收尾第 4 步记录(小节进度和要点覆盖写到已讲完的那节),状态保持 `预习`,告诉用户下次说"继续"即可接着讲。
+- Use Mermaid when concepts have structural relations (classification, process, causality, dependency, sequence): one diagram per relation, no more than about 10 nodes, with a one-sentence interpretation after the diagram.
+- Add new terms to that material's `_meta/glossary.md` (table header `| Term | Definition | First seen |`; "First seen" uses the citation format); do not repeat existing ones.
+- When `<material>/AGENTS.md` or `CLAUDE.md` exists, follow its additional requirements. Read `_config/learner.md` to choose examples (ignore if missing).
+- **User wants to stop midway**: record per wrap-up step 4 (section progress and point coverage up to the last fully taught section), keep the status at `previewed`, and tell the user that saying "continue" next time will resume.
 
-## 权威核对(按需,讲某节之前或之中)
+## Authoritative verification (as needed, before or during teaching a section)
 
-**触发**:该节有预习核查点;讲解中你发现资料的论断与你所知的共识冲突;用户质疑。其他情况不查,不拖慢节奏。
+**Triggers**: the section has preview checkpoints; during teaching you find a claim in the material conflicts with the consensus you know; the user challenges it. Do not check otherwise, and do not slow the pace.
 
-来源分级、查证方法、勘误表的格式和条目规则按 conventions.md 的「权威核对」「勘误表」两节执行(开始讲解前已读过)。讲解时的呈现方式:
-1. 一致:不记勘误,照常讲,可在出处后附一句"已与 <来源> 核对"。
-2. 不一致:分三段呈现——**资料所述**(出处)、**权威资料**(来源)、**差异与原因**(如版本演进、研究更新、作者简化或误解)。以权威版本为准讲授,同时让用户知道资料里的说法。记入该资料的 `_meta/errata.md`(状态 `已核实`)。
-3. 权威间无共识:类型记 `有争议`,讲清各方观点和依据,不选边。
-4. 没有联网工具、也没有源码可查:告诉用户这是基于模型知识的判断,记 `待核实`。`待核实` 条目只在讲解中提示,不进入笔记、卡片和测验评分。
+Source ranking, verification methods, and errata format and entry rules follow the two sections "Authoritative verification" and "Errata table" of conventions.md (already read before teaching begins). How to present it during teaching:
+1. Consistent: no erratum; teach normally, optionally adding "verified against <source>" after the citation.
+2. Inconsistent: present in three parts — **What the material says** (citation), **Authoritative source** (source), **Difference and reason** (e.g., version evolution, research updates, author simplification or misunderstanding). Teach the authoritative version, while also letting the user know the material's claim. Record it in that material's `_meta/errata.md` (status `verified`).
+3. No consensus among authorities: use type `contested`, explain each side's view and basis, and do not pick a side.
+4. No network tools and no source code to check: tell the user this judgment is based on model knowledge, and record `unverified`. `unverified` entries are only flagged during teaching and do not enter notes, cards, or quiz scoring.
 
-## HTML 教学页(可选分支)
+## HTML lesson page (optional branch)
 
-**何时提议**:本节有 ≥4 步的链路或时序、多个组件来回交互、状态随步骤变化、需要动手调参数才能体会的概念,或用户对文字和 Mermaid 讲法仍"没懂"。简单概念不提议。
+**When to propose**: the section has a chain or sequence with ≥4 steps, multiple components interacting back and forth, state that changes with steps, a concept that requires hands-on parameter tuning to appreciate, or the user still does not "get it" after text and Mermaid explanations. Do not propose for simple concepts.
 
-**流程**:
-1. 先用一句话问用户,例如:"这节链路比较长,要不要我做一个 HTML 分步演示页?不需要就继续用文字和图讲。"用户拒绝后,本单元不再为同类内容反复提议(用户主动要求除外)。
-2. 用户同意:生成 `<资料>/lessons/<单元>-<两位小节序号>-<slug>.html`(slug 小写字母数字和短横线)。同名文件已存在时不覆盖,序号后加 `-2` 等。
-3. 生成后告诉用户文件路径,由用户自己打开(不自动打开;Windows 可提示在资源管理器中双击)。然后**仍在对话里**提本节的检查问题并停下等回答。
+**Flow**:
+1. Ask the user in one sentence, e.g.: "This section's chain is fairly long—would you like me to make an HTML step-by-step demo page? If not, I'll continue with text and diagrams." If the user declines, do not repeatedly propose it for similar content in this unit (unless the user asks).
+2. If the user agrees: generate `<material>/lessons/<unit>-<two-digit section number>-<slug>.html` (slug lowercase letters, digits, and hyphens). If a file with the same name exists, do not overwrite it; add `-2` etc. after the number.
+3. After generating, tell the user the file path and let the user open it themselves (do not open automatically; on Windows you may mention double-clicking in File Explorer). Then **still in the conversation**, ask this section's check question and stop to wait for the answer.
 
-**页面要求**:
-- 单个 `.html` 文件,CSS/JS/SVG 全部内联,不引用任何外部资源(无 CDN、外链字体、图片 URL),不发网络请求,不收集或存储数据。
-- 语言随 `language`。顶部:本节要解决的问题、出处(涉及勘误时标 E 编号)。
-- 主体二选一或结合:**分步演示**(上一步/下一步按钮,逐步高亮链路中的节点和连线,每步一句解释,显示"第 k/n 步");**小模拟**(滑块或输入框调参数,实时看结果变化,如哈希分布、计数器衰减、窗口滑动)。
-- 资料与权威不一致处,在页面上明确标"资料说法 / 现行说法(E03)"。
-- 末尾 1 到 2 个自测题,答案默认折叠(`<details>`)。
-- 浅色/深色都可读(`prefers-color-scheme`),窄屏可用,键盘左右方向键可切换步骤。
-- 内容和对话讲解一致,不在页面里引入对话中没讲、也没出处的新论断。
+**Page requirements**:
+- A single `.html` file with all CSS/JS/SVG inline, no external resources (no CDN, external fonts, or image URLs), no network requests, and no data collection or storage.
+- Language follows `language`. At the top: the problem this section solves and citations (mark E numbers when errata are involved).
+- Body: either or a combination of **step-by-step demo** (previous/next buttons, highlighting nodes and edges along the chain step by step, one sentence of explanation per step, showing "step k/n"); **small simulation** (sliders or inputs to adjust parameters and see results change in real time, e.g., hash distribution, counter decay, sliding window).
+- Where the material and authority disagree, clearly mark on the page "material claim / current claim (E03)".
+- End with 1 to 2 self-test questions, with answers collapsed by default (`<details>`).
+- Readable in both light and dark (`prefers-color-scheme`), usable on narrow screens, with left/right arrow keys switching steps.
+- Content consistent with the conversation teaching; do not introduce new claims in the page that were not taught in the conversation and have no citation.
 
-## 收尾(全部小节讲完后)
+## Wrap-up (after all sections are taught)
 
-1. **自由回忆**:请用户不看对话记录和笔记,用自己的话复述本单元主线,再复述内容支持的关键点(1 到 3 个,按内容)。你再补漏纠错。
-2. 一张本单元总览的 Mermaid 图(如适用)。
-3. 记录用户的卡点和答错的概念(之后测验和做卡片会优先覆盖)。
-4. 写 `<资料>/_meta/coverage/<单元>.md`(见「要点覆盖」),在 `sessions/YYYY-MM-DD.md` 追加 `## 讲解 <单元>`,必须包含:
-   - `- 小节进度: k/n(已讲完:…;下一节:…)`(全部讲完写 `n/n`)
-   - `- 要点覆盖: ① 6/6;② 5/5;③ 7/8(略过:…)`(每个已讲小节一项,按覆盖清单统计)
-   - `- 覆盖清单: _meta/coverage/<单元>.md`
-   - `- 卡点: …`
-   - `- 下次从哪继续: …`
-   - 有则写:`- 勘误: E03, E04`、`- 教学页: lessons/…html`、`- 实验: labs/…`
-5. 全部讲完时,运行 `studykit progress set --source <资料名> --unit <单元> --status 已讲`,并建议接着做测验(调用者会先安排独立核对 `study-teach-audit`)。
+1. **Free recall**: ask the user to restate the unit's main line in their own words without looking at the conversation or notes, then restate key points the content supports (1 to 3, depending on the content). You then fill gaps and correct errors.
+2. A Mermaid overview diagram of this unit (if applicable).
+3. Record the user's sticking points and concepts answered wrong (the quiz and card creation will prioritize them later).
+4. Write `<material>/_meta/coverage/<unit>.md` (see "Point coverage"), and append `## Teach <unit>` to `sessions/YYYY-MM-DD.md`, which must include:
+   - `- Section progress: k/n (completed: ...; next: ...)` (write `n/n` when all are complete)
+   - `- Point coverage: ① 6/6; ② 5/5; ③ 7/8 (skipped: ...)` (one item per taught section, counted from the coverage checklist)
+   - `- Coverage checklist: _meta/coverage/<unit>.md`
+   - `- Sticking points: ...`
+   - `- Next: ...`
+   - When applicable: `- Errata: E03, E04`, `- Lesson page: lessons/...html`, `- Lab: labs/...`
+5. When all sections are taught, run `studykit progress set --source <material name> --unit <unit> --status taught`, and suggest a quiz next (the caller will arrange an independent teaching audit `study-teach-audit` first).

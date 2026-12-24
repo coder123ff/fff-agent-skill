@@ -1,103 +1,103 @@
 # fff-agent-skill
 
-专门存储 Agent Skills 的仓库，是所收录技能的唯一权威源（single source of truth）：开发、打包、发布都在这里，使用方工程只持有安装副本。
+A repository dedicated to Agent Skills. It is the authoritative source for the skills it contains: development, packaging and release all happen here; consumer projects only hold installed copies.
 
 ## Language
 
-**技能（Skill）**:
-一个含 `SKILL.md` 的目录，agent 可加载执行的最小能力单元。
-_Avoid_: 插件、命令
+**Skill**:
+A directory containing `SKILL.md`, the smallest capability unit an agent can load and execute.
+_Avoid_: plugin, command
 
-**技能组（Suite）**:
-一个文件夹，含一个或多个必须安装在同一技能目录下的**技能**，以及组级共享物（安装脚本、随包源码的命令行工具等）。技能组是安装的最小整体单位；单技能也可成组。
-_Avoid_: 分类、目录、套件包
+**Suite**:
+A folder containing one or more **skills** that must be installed together in the same skills directory, plus suite-level shared assets (such as source code for a bundled CLI tool). A suite is the smallest installation unit; a single skill can also be a suite.
+_Avoid_: category, directory, package bundle
 
-**权威源**:
-**技能组**在本仓库中的目录。使用方工程里的同名技能只是安装副本，改动必须回流到权威源。
-_Avoid_: 主副本、上游
+**Authoritative source**:
+The directory of a **suite** in this repository. Skills of the same name in a consumer project are installed copies; any change must flow back to the authoritative source.
+_Avoid_: master copy, upstream
 
-## 学习领域
+## Learning domain
 
-**工作区**:
-学习者存放偏好、画像和全部**资料**的目录。一个工程里可以有一个。
-_Avoid_: 项目、笔记库
+**Workspace**:
+The directory where a learner keeps preferences, profile and all **materials**. A project may contain one workspace.
+_Avoid_: project, notebook library
 
-**资料**:
-学习者要学的一个对象,有名称、类型和若干**单元**。类型有四种:书(含论文、规范)、源码仓库、网页文章合集、跨资料专题。资料名在工作区内唯一。
-_Avoid_: 课程、教材、素材
+**Material**:
+One thing to learn, with a name, a type and one or more **units**. The four types are book (including papers and specifications), source code repository, web article collection, and cross-material topic. Material names are unique within a workspace.
+_Avoid_: course, textbook, asset
 
-**类型档案**:
-描述某一种**资料**类型特有做法的文档:怎么识别、怎么导入、怎么引用出处、怎么讲解和出题。
-_Avoid_: 模板、配置
+**Type profile**:
+A document describing how one **material** type works: how to identify and import it, how to cite sources, and how to teach and quiz it.
+_Avoid_: template, configuration
 
-**单元**:
-**资料**中一次学习的最小整块:书的一章、一篇网页文章、源码仓库或专题的一个主题。单元号是它的唯一标识。
-_Avoid_: 章节、课时、模块
+**Unit**:
+The smallest complete chunk of a **material**: a chapter of a book, one web article, or one topic within a source repository or topic. The unit id is its unique identifier.
+_Avoid_: chapter, lesson, module
 
-**状态**:
-**单元**所处的学习环节:未开始、已备课、预习、已讲、已测、已沉淀、已复习,另有跳过。只能前进一步或回退重做。
-_Avoid_: 进度、阶段
+**Status**:
+The learning stage a **unit** is in: not-started, prepared, previewed, taught, quizzed, consolidated, reviewed; plus skipped. It can only move forward one step or roll back to redo.
+_Avoid_: progress, phase
 
-**导入**:
-把一份原始材料变成**资料**:提取内容、切分**单元**、给出检视阅读结论和建议学习顺序。
-_Avoid_: 上传、解析
+**Import**:
+Turn raw source material into a **material**: extract content, split **units**, and produce inspectional-reading conclusions and a suggested learning order.
+_Avoid_: upload, parse
 
-**备课**:
-对源码和专题这类原文不成篇的**资料**,先把单元整理成可讲的导读或综合文本。书和网页文章没有备课环节。
-_Avoid_: 准备
+**Prepare**:
+For **materials** whose source is not prose, such as source code and topics, turn each unit into a teachable guide or synthesis text first. Books and web articles have no preparation step.
+_Avoid_: setup, lesson planning
 
-**预习**:
-讲解前对**单元**做的轻量浏览,标出需要核对的论断。
-_Avoid_: 预读
+**Preview**:
+A light survey of a **unit** before teaching: outline its position and core questions, and mark claims that need checking against authoritative sources.
+_Avoid_: pre-read
 
-**讲解**:
-按小节把**单元**的全部要点讲给学习者,讲完写**覆盖清单**。目标是学习者不读原文也不遗漏要点。
-_Avoid_: 授课、总结
+**Teach**:
+Explain all points of a **unit** to the learner section by section, and finish by writing a **coverage checklist**. The goal is that the learner does not need to read the original and still misses no point.
+_Avoid_: lecture, summarize
 
-**覆盖清单**:
-一个**单元**讲解时列出的全部要点,每条标明已讲或略过及原因。
-_Avoid_: 大纲、目录
+**Coverage checklist**:
+All points listed when a **unit** is taught, each marked taught or skipped with a reason.
+_Avoid_: outline, table of contents
 
-**核心概念**:
-一个**单元**要回答的核心问题所依赖的概念,以及后续单元依赖的概念;不是单元的全部要点。
-_Avoid_: 核心知识、重点、知识点
+**Core concept**:
+A concept that the core question of a **unit** depends on, or that later units depend on; not every point in the unit.
+_Avoid_: key knowledge, key point, fact
 
-**核心题**:
-**测验**中考查**核心概念**的题。每个**核心概念**都要有题覆盖,数量随核心概念数定,不设比例配额。
-_Avoid_: 重点题、必考题
+**Core-concept question**:
+A **quiz** question that tests a **core concept**. Every core concept must be covered by a question; the number follows the core concepts, with no ratio quota.
+_Avoid_: key question, must-test question
 
-**讲解核对**:
-由不依赖讲解过程的另一方回到原文,检查**覆盖清单**是否完整、抽查的要点是否真的讲过且讲对。通过后才进入测验。
-_Avoid_: 审核、复查
+**Teaching audit**:
+An independent check, by a party that does not rely on the teaching context, that goes back to the source to verify whether the **coverage checklist** is complete and whether sampled points were really taught and taught correctly. Only a passing audit allows moving on to the quiz.
+_Avoid_: review, recheck
 
-**测验**:
-对已讲完的**单元**出题检查掌握。总分达标且核心概念题没有零分才算通过。
-_Avoid_: 考试
+**Quiz**:
+Questions on a taught **unit** to check mastery. Passing requires reaching the total-score threshold and scoring above zero on every core-concept question.
+_Avoid_: exam
 
-**沉淀**:
-测验通过并经学习者确认后,把**单元**转为笔记和**卡片**,再由独立审核检查卡片。
-_Avoid_: 总结、归档
+**Consolidate**:
+After a quiz passes and the learner confirms, turn the **unit** into notes and **cards**, then have an independent audit check the cards.
+_Avoid_: summarize, archive
 
-**卡片**:
-一条最小信息的问答或填空,带出处和复习调度数据。
-_Avoid_: 闪卡、题目
+**Card**:
+A question/answer or cloze item holding one minimal piece of information, with source citation and review-scheduling data.
+_Avoid_: flashcard, item
 
-**复习**:
-按间隔重复算法安排**卡片**到期重做。某单元所有卡片的间隔都足够长时,该单元算已复习。
-_Avoid_: 回顾
+**Review**:
+Redo due **cards** according to a spaced-repetition algorithm. A unit counts as reviewed when all its cards have sufficiently long intervals.
+_Avoid_: revision
 
-**勘误**:
-记在**资料**上的一条差异:资料的说法与权威来源不一致。已核实的勘误才能进入笔记、卡片和测验。
-_Avoid_: 错误、纠正
+**Erratum** (plural: errata):
+A difference recorded on a **material**: the material's claim disagrees with an authoritative source. Only verified errata may enter notes, cards and quizzes.
+_Avoid_: error, correction
 
-**契约**:
-**工作区**里文件和目录的约定格式,有版本号。技能和命令行工具都按它读写。
-_Avoid_: 规范、schema
+**Contract**:
+The agreed file and directory formats of a **workspace**, with a version number. Skills and command-line tools read and write according to it.
+_Avoid_: specification, schema
 
-**内部技能**:
-不由用户直接触发、由入口技能 `study` 按需调用的**技能**。
-_Avoid_: 子技能
+**Internal skill**:
+A **skill** not triggered directly by the user, called by the entry skill `study` as needed.
+_Avoid_: subskill
 
-**调度者**:
-入口技能 `study` 的角色:判断学习者要学哪份**资料**、处于哪个**状态**,调用对应的内部技能并保证状态写回,自己不讲课。
-_Avoid_: 控制器、路由器
+**Router**:
+The role of the entry skill `study`: determine which **material** the learner is studying and which **status** it is in, call the corresponding internal skill, and ensure state is written back. It does not teach itself.
+_Avoid_: controller, dispatcher

@@ -1,24 +1,24 @@
-# 文章标题
-- 来源:<作者>,<站点>,<发布日期>(<来源类型>);快照 `_text/uNN-<slug>.md`
-- 日期:YYYY-MM-DD
+# Article title
+- Source: <author>, <site>, <publication date> (<source type>); snapshot `_text/uNN-<slug>.md`
+- Date: YYYY-MM-DD
 
-## 作者想回答的问题
-- 一到三个问句
+## Questions the author wants to answer
+- One to three questions
 
-## 论点与证据
-- 按小节整理作者的主要论点,每条后写证据或例子,标出处 (§小节)
+## Claims and evidence
+- Organize the author's main claims by section; after each one write the evidence or example and cite the source (uNN §<section title>)
 
-## 评价
-| 论断 | 判断 | 依据 |
+## Evaluation
+| Claim | Judgment | Basis |
 |---|---|---|
-| … | 已核实 / 只是观点 / 有问题(E01) | 官方文档、规范、源码或勘误 |
+| ... | verified / opinion only / issue (E01) | Official docs, standard, source code, or erratum |
 
-- 这篇文章值得信到什么程度,哪些部分需要用别的资料补
+- How trustworthy this article is, and which parts need to be supplemented with other material
 
-## 总结
-### 一句话总结
-> [待用户填写]
-### 我的理解
-> [待用户填写]
-### 易错点(来自测验)
+## Summary
+### One-sentence summary
+> [To be filled in by the learner]
+### My understanding
+> [To be filled in by the learner]
+### Common mistakes (from quiz)
 - ...

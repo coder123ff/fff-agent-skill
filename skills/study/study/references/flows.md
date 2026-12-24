@@ -1,30 +1,30 @@
-# 导入与沉淀流程
+# Import and consolidation flows
 
-由 `study` 入口技能读取并执行。参数约定见 `SKILL.md` 第 6 节。
+Read and executed by the `study` entry skill. Parameter conventions are in section 6 of `SKILL.md`.
 
-## 导入流程
+## Import flow
 
-1. **准备资料文件夹** `materials/<类型>/<资料名>/`(资料名用小写字母、数字和短横线,在工作区内唯一;类型目录与资料类型一致):
-   - book:确认原书文件已在文件夹内;用户给的是别处的路径时,经确认后把文件**复制**进去(不移动,不修改原件)。待导入的书放在 `materials/book/` 下。
-   - repo:本地仓库原地只读引用,不复制。只给了 URL 时,先问用户是否同意浅克隆到 `materials/repo/<资料名>/_src/`(要联网、占用磁盘),同意后传 `clone=yes`。
-   - web:新建合集时问一句合集名(推荐按主题,如 `kafka-articles`);已有主题相近的合集时问放进哪个。
-   - topic:确认专题要回答的问题。
-2. 一次问清:学习目标(repo 问"想弄懂什么"、topic 问核心问题;其他问应试/工作应用/兴趣)、起点水平(陌生/有基础/熟练)、截止日期(可无)。
-3. 调用该类型的导入技能(fork),参数:`root=<工作区根> source=<资料名> path=<materials/<类型>/<资料名>> goal=<...> level=<...> deadline=<...>`,再加类型参数:
-   - `study-init-book`:无额外参数。
-   - `study-init-repo`:`repo_path=<本地仓库路径>` 或 `url=<地址> clone=yes`,可加 `focus=<用户关心的点>`。
-   - `study-init-web`:`action=new|add url=<链接>`(或 `html=<另存的网页文件>`)。
-   - `study-init-topic`:`question=<问题>`;补材料时 `action=add material=<新导入的资料名>`。
-4. 读取汇报,向用户汇报要点和需要确认的问题(提取质量、抓取不完整、建议导入的材料等)。确认后把检视阅读结论(这份资料讲什么、怎么组织、建议学习顺序和跳过的单元)简述给用户,并询问是否开始第一个单元。
-   - web 抓取不完整:请用户在浏览器里另存网页(.html),拿到文件后用 `html=` 重新导入。
-   - topic 有建议导入的材料:逐项问用户要不要导入,要的走本流程导入,然后 `study-init-topic action=add` 补进矩阵。
+1. **Prepare the material folder** `materials/<type>/<material-name>/` (material name uses lowercase letters, digits, and hyphens, unique within the workspace; the type directory matches the material type):
+   - book: confirm the original book file is in the folder; if the user gives a path elsewhere, after confirmation **copy** the file in (do not move it or modify the original). Books awaiting import go under `materials/book/`.
+   - repo: reference the local repository in place, read-only; do not copy. If only a URL is given, first ask whether the user agrees to a shallow clone into `materials/repo/<material-name>/_src/` (needs network and disk space); if agreed, pass `clone=yes`.
+   - web: when creating a new collection, ask for a collection name (recommend by topic, e.g., `kafka-articles`); if a collection with a similar topic already exists, ask which one to add to.
+   - topic: confirm the question the topic should answer.
+2. Ask everything at once: learning goal (for repo ask "what do you want to understand", for topic ask the core question; for others ask exam / work application / interest), starting level (`beginner` / `intermediate` / `advanced`), deadline (may be none).
+3. Call the import skill for that type (fork), with parameters: `root=<workspace root> source=<material name> path=<materials/<type>/<material-name>> goal=<...> level=<...> deadline=<...>`, plus type-specific parameters:
+   - `study-init-book`: no extra parameters.
+   - `study-init-repo`: `repo_path=<local repo path>` or `url=<URL> clone=yes`, optionally `focus=<what the user cares about>`.
+   - `study-init-web`: `action=new|add url=<link>` (or `html=<saved web page file>`).
+   - `study-init-topic`: `question=<question>`; when adding material, `action=add material=<newly imported material name>`.
+4. Read the report and report key points and questions needing confirmation to the user (extraction quality, incomplete fetch, suggested materials to import, etc.). After confirmation, briefly tell the user the inspectional reading conclusions (what the material covers, how it is organized, the suggested learning order and units to skip), and ask whether to start the first unit.
+   - web fetch incomplete: ask the user to save the web page (.html) in the browser; once you have the file, re-import it with `html=`.
+   - topic has suggested materials: ask the user item by item whether to import each one; import the ones they want through this flow, then add them to the matrix with `study-init-topic action=add`.
 
-## 沉淀流程(经用户确认后)
+## Consolidation flow (after user confirmation)
 
-测验通过后只**提示**"这个单元可以沉淀了:生成笔记和卡片吗?"。用户确认后依次:
-1. 调用 `study-notes`(fork),参数 `root=<..> source=<..> unit=<..>`。
-2. 笔记生成后,让用户先用自己的话写"一句话总结"和"我的理解",你再补充和纠错,编辑到单元笔记里。
-3. 调用 `study-cards`(fork),参数同上。
-4. 调用 `study-cards-audit`(fork),参数同上。若它在当前上下文执行(没有隔离子 agent),向用户说明这次审核不是独立审核,建议用户抽看几张卡。
-5. 调用 `study-review`,参数 `action=queue`,刷新复习队列。
-6. 运行 `studykit progress set --source <资料名> --unit <单元> --status 已沉淀`,在当天日志追加 `## 沉淀 <单元>`(笔记、卡片数、审核结论)。
+After the quiz is passed, only **prompt** "this unit can be consolidated: generate notes and cards?". After the user confirms, in order:
+1. Call `study-notes` (fork), parameters `root=<..> source=<..> unit=<..>`.
+2. After notes are generated, have the user first write a "one-sentence summary" and "my understanding" in their own words; you then supplement and correct, and edit them into the unit notes.
+3. Call `study-cards` (fork), same parameters.
+4. Call `study-cards-audit` (fork), same parameters. If it runs in the current context (no isolated subagent), tell the user this audit is not independent and suggest they spot-check a few cards.
+5. Call `study-review`, parameters `action=queue`, to refresh the review queue.
+6. Run `studykit progress set --source <material name> --unit <unit> --status consolidated`, and append `## Consolidate <unit>` to today's log (`- Notes:`, `- Cards:`, `- Audit:` lines with the notes, card count, and audit conclusion).

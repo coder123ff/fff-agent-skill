@@ -1,37 +1,37 @@
 ---
 name: study-lab
-description: 内部技能,由 study 或讲解技能调用,用户不直接触发。为一个学习问题设计并运行最小可复现实验:先让用户预测结果,征得同意后在资料的 labs/ 下写代码并运行,对照预测讲解差异。源码最常用,书(如数据库、JVM、网络)也可用。
+description: "Internal skill invoked by study or the teaching skills; users do not trigger it directly. Designs and runs a minimal reproducible experiment for a learning question: first asks the user to predict the result, and after consent writes and runs code under the material's labs/, then explains differences against the prediction. Most commonly used for source code; also usable for books (e.g. databases, JVM, networking)."
 user-invocable: false
 ---
 
-**参数**:`root=<工作区根> source=<资料名> path=<资料目录,如 materials/repo/xx> unit=<单元> [question=<要验证的问题>]`。路径都相对 `root`。本技能在主对话中运行,要与用户互动。下文 `<src>` 指 `path`(没传时用 `studykit sources` 按 `source` 查)。
+**Parameters**: `root=<workspace root> source=<material name> path=<material directory, e.g. materials/repo/xx> unit=<unit> [question=<question to verify>]`. All paths are relative to `root`. This skill runs in the main conversation and interacts with the user. Below, `<src>` refers to `path` (when not passed, look it up by `source` via `studykit sources`).
 
-**目的**:让用户亲眼看到静态阅读说不清的东西,如真实的调用顺序、并发下的交错、对象的内存布局、计数器的实际取值、配置改变后的行为。一个实验只回答一个问题。
+**Purpose**: let the user see for themselves things that static reading cannot clarify, such as actual call order, interleavings under concurrency, an object's memory layout, the actual value of a counter, or behavior after a configuration change. One lab answers one question.
 
-## 本技能用到的约定
-- 实验目录 `<src>/labs/<单元>-<slug>/`(slug 小写字母数字和短横线;同名已存在时加 `-2`),内容:`README.md`、`src/`、运行脚本(Windows 写 `run.ps1`,其他系统写 `run.sh`,按用户当前系统至少写一个)、`out/`(运行输出)。
-- `README.md` 固定小节:`## 问题`、`## 预测`(用户的原话)、`## 环境`(用到的 JDK/构建工具/依赖版本)、`## 步骤`、`## 结果`(关键输出摘录)、`## 结论`(与预测的差异和原因,引用 `path:line` 或资料出处)。
-- 会话日志 `sessions/YYYY-MM-DD.md` 追加 `## 实验 <单元>`:问题、预测、结果、结论、实验目录。
-- 读 `<src>/_meta/source.md` 看资料类型;repo 资料读单元导读的"实验想法",读代码用 `studykit repo show/grep --source <src>`。
+## Conventions used by this skill
+- Lab directory `<src>/labs/<unit>-<slug>/` (slug uses lowercase letters, digits, and hyphens; if a directory with the same name exists, append `-2`), containing: `README.md`, `src/`, run scripts (write `run.ps1` on Windows, `run.sh` on other systems; write at least one for the user's current system), `out/` (run output).
+- Fixed sections in `README.md`: `## Question`, `## Prediction` (the user's own words), `## Environment` (JDK/build tool/dependency versions used), `## Steps`, `## Result` (key output excerpts), `## Conclusion` (differences from the prediction and why, citing `path:line` or the material citation).
+- Append `## Lab <unit>` to session log `sessions/YYYY-MM-DD.md`: question, prediction, result, conclusion, lab directory.
+- Read `<src>/_meta/source.md` for the material type; for repo materials read the unit guide's `Experiment ideas`; read code with `studykit repo show/grep --source <src>`.
 
-## 铁律
-- **不写进被学习的仓库,不在仓库目录里构建或运行。** 实验代码只写在 `labs/` 下。
-- 不安装软件,不改系统配置和环境变量。缺 JDK、Maven、数据库等环境时,告诉用户缺什么、怎么装,由用户决定。
-- 动手前把计划给用户看并征得同意;要下载依赖(联网)、运行超过约 2 分钟、占用大量内存或磁盘的,要在计划里写明。
-- 不做破坏性操作,不连接用户的生产环境或真实数据库;需要数据库时只用用户明确指定的本地测试实例。
-- 实验代码里不写任何密钥和个人信息。
+## Hard rules
+- **Never write into the repository being studied, and do not build or run inside the repository directory.** Lab code is written only under `labs/`.
+- Do not install software, change system configuration, or change environment variables. If a JDK, Maven, database, or similar environment is missing, tell the user what is missing and how to install it, and let the user decide.
+- Before taking action, show the plan to the user and get consent; if dependencies must be downloaded (network), the run will take more than about 2 minutes, or it will use a lot of memory or disk, state that in the plan.
+- Do not do destructive operations, and do not connect to the user's production environment or real databases; if a database is needed, use only a local test instance explicitly specified by the user.
+- Do not put any secrets or personal information in lab code.
 
-## 步骤
+## Steps
 
-1. **定问题**:有 `question` 就用它;没有就从单元导读的"实验想法"(repo)或本单元内容里挑一个最能加深理解的,用一句话告诉用户要验证什么。
-2. **选做法**(选最小、最快能得出结论的):
-   - 依赖被学习的库:用与钉住版本相同的发布版(如 Maven 坐标 `com.github.ben-manes.caffeine:caffeine:<版本>`)。钉住的提交没有对应发布版时,用最近的发布版,并说明两者可能的差异。
-   - 观察 JVM 或运行时行为:用本机已有的 JDK 加诊断参数(如 `-Xlog:gc*`、`-Xlog:class+load`、`jcmd`)、JOL 打印对象布局,或一个最小的 `main` 程序打印内部状态(必要时用反射读私有字段,并说明这只为观察)。
-   - 只需验证一段逻辑:把这段逻辑的最小等价版本抄到实验里跑(注明来源 `path:line`),或写一个最小单测。
-   - 先用只读命令检查环境(如 `java -version`、`mvn -v`、`gradle -v`、`go version`)。
-3. **请用户预测**:问一个具体的预测问题("你觉得输出的第 3 行会是什么""淘汰的会是 A 还是 C"),**停下等回答**。用户说不知道也可以,记为"无预测"。
-4. **给计划并征得同意**:要写的文件(列出路径)、要运行的命令、需要的环境、是否联网下载依赖(会写进用户的本地依赖缓存,如 `~/.m2`)、预计耗时。用户同意后再动手;不同意就问想怎么调整,或放弃实验回到讲解。
-5. **写代码**:代码保持最小,注释说明每段在验证什么、对应源码哪里。运行脚本把输出同时写到 `out/`。
-6. **运行**:按计划运行,设合理的超时;出错时读报错、修实验代码再试,两次不行就停下告诉用户卡在哪。
-7. **讲结果**:摘出关键输出(不倾倒全部日志),对照用户的预测:一致就追问"为什么会这样";不一致就讲清原因,回到代码 `path:line` 或资料出处说明。结果和单元导读、笔记里的说法不一致时,以实验和代码为准,告诉用户,并修正导读(repo 资料修正后跑 `studykit repo check-refs`)。
-8. **记录**:填好 `README.md` 的结果和结论;追加会话日志 `## 实验 <单元>`。然后把控制权交回调用者,继续讲解或进入测验。
+1. **Define the question**: use `question` if provided; otherwise pick one from the unit guide's `Experiment ideas` (repo) or this unit's content that best deepens understanding, and tell the user in one sentence what will be verified.
+2. **Choose the approach** (the minimal one that can yield a conclusion fastest):
+   - Depending on the library being studied: use the same release as the pinned version (e.g. Maven coordinates `com.github.ben-manes.caffeine:caffeine:<version>`). If the pinned commit has no corresponding release, use the nearest release and explain possible differences between the two.
+   - Observing JVM or runtime behavior: use the JDK already installed locally with diagnostic flags (e.g. `-Xlog:gc*`, `-Xlog:class+load`, `jcmd`), use JOL to print object layout, or a minimal `main` program to print internal state (use reflection to read private fields if necessary, and explain this is only for observation).
+   - Verifying just a piece of logic: copy a minimal equivalent version of that logic into the lab and run it (note the source `path:line`), or write a minimal unit test.
+   - First use read-only commands to check the environment (e.g. `java -version`, `mvn -v`, `gradle -v`, `go version`).
+3. **Ask the user to predict**: ask one concrete prediction question ("What do you think line 3 of the output will be?" "Will the evicted entry be A or C?"), and **stop and wait for the answer**. The user may say they don't know; record that as "no prediction".
+4. **Give the plan and get consent**: files to be written (list paths), commands to run, environment needed, whether network is needed to download dependencies (will be written to the user's local dependency cache, e.g. `~/.m2`), estimated time. Start only after the user agrees; if they disagree, ask how they want to adjust or give up the lab and return to teaching.
+5. **Write the code**: keep code minimal; comments explain what each part verifies and where it corresponds to in the source code. The run script writes output to `out/` as well.
+6. **Run**: run as planned with reasonable timeouts; on error, read the error, fix the lab code, and retry; if it fails twice, stop and tell the user where you are stuck.
+7. **Explain the result**: extract the key output (do not dump the whole log) and compare it with the user's prediction: if it matches, follow up with "Why does this happen?"; if not, explain why clearly, going back to the code at `path:line` or the material citation. If the result disagrees with the unit guide or notes, the experiment and code take precedence; tell the user, and correct the guide (for repo materials, run `studykit repo check-refs` after correcting).
+8. **Record**: fill in Result and Conclusion in `README.md`; append `## Lab <unit>` to the session log. Then hand control back to the caller to continue teaching or proceed to the quiz.

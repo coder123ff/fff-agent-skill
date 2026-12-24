@@ -1,47 +1,47 @@
 ---
 name: study-quiz
-description: 内部技能,由 study 路由调用,用户不直接触发。对某个单元做分级检索练习测验(书的章、源码单元、网页文章、专题子问题),批改并决定是否可以推进到沉淀与下一个单元。
+description: "Internal skill invoked by study routing; users do not trigger it directly. Runs a graded retrieval-practice quiz on a unit (book chapter, source code unit, web article, topic sub-question), grades it, and decides whether the learner can move on to consolidation and the next unit."
 user-invocable: false
 ---
 
-**参数**:`root=<工作区根> source=<资料名> path=<资料目录,如 materials/book/xx> unit=<单元>`。路径都相对 `root`。本技能在主对话中运行。下文 `<src>` 指 `path`(没传时用 `studykit sources` 按 `source` 查)。
+**Parameters**: `root=<workspace root> source=<material name> path=<material directory, e.g. materials/book/xx> unit=<unit>`. All paths are relative to `root`. This skill runs in the main conversation. Below, `<src>` refers to `path` (when not passed, look it up by `source` via `studykit sources`).
 
-## 本技能用到的约定
-- 先读 `<src>/_meta/source.md` 得到类型,再读类型档案 `<skill-dir>/../study/references/types/<type>.md` 的"单元与材料""引用格式""核对出处""测验"四节:题量、题型和批改方式以档案为准。`<skill-dir>` 指本技能所在目录。
-- 读套件约定 `<skill-dir>/../study/references/conventions.md` 的"进度表""会话日志""测验记录""偏好"四节:状态写入用 `studykit progress set`,其余格式按它执行。
-- 读:本单元材料、`<src>/_meta/errata.md`(若有;格式见 conventions.md「勘误表」,只采用本单元 `已核实` 的条目)、`sessions/` 中本单元的记录(卡点、讲解中的待深挖)、`labs/<单元>-*/README.md`(若有,实验结论可以出题)、`quizzes/<单元>.md`(若有,看上轮错题)、`_config/preferences.md`。写:`quizzes/<单元>.md`、`progress.md`(经 `progress set`)、`sessions/YYYY-MM-DD.md`(追加 `## 测验 <单元>`)。
-- 偏好(缺失用默认值,静默继续):`quiz_questions` 默认 10(单次题量上限,不是固定题量);`quiz_pass_percent` 默认 80。
+## Conventions used by this skill
+- First read `<src>/_meta/source.md` to get the type, then read the `Units and materials`, `Citation format`, `Verifying citations`, and `Quiz` sections of the type profile `<skill-dir>/../study/references/types/<type>.md`: question count, question types, and grading follow the profile. `<skill-dir>` refers to this skill's directory.
+- Read the `Progress table`, `Session log`, `Quiz records`, and `Preferences` sections of the suite conventions `<skill-dir>/../study/references/conventions.md`: status writes use `studykit progress set`; other formats follow it.
+- Read: this unit's material, `<src>/_meta/errata.md` (if any; format in conventions.md "Errata table", only use this unit's `verified` entries), records for this unit in `sessions/` (sticking points, to-explore items from teaching), `labs/<unit>-*/README.md` (if any; lab conclusions may be quizzed), `quizzes/<unit>.md` (if any; check previous rounds' wrong answers), and `_config/preferences.md`. Write: `quizzes/<unit>.md`, `progress.md` (via `progress set`), `sessions/YYYY-MM-DD.md` (append `## Quiz <unit>`).
+- Preferences (use defaults when missing, continue silently): `quiz_questions` defaults to 10 (maximum number of questions in a session, not a fixed count); `quiz_pass_percent` defaults to 80.
 
-## 出题
-**先列核心概念**:从本单元要回答的核心问题、outline、讲解/预习记录和材料里列出核心概念(本单元核心问题所依赖的概念、后续单元依赖的概念,不是全部要点)。内容少的单元只有 1 到 2 个核心概念也正常。
+## Writing questions
+**List core concepts first**: from the unit's core questions, outline, teaching/preview records, and material, list the core concepts (concepts the unit's core questions depend on and concepts later units depend on, not all points). It is normal for a unit with little content to have only 1 or 2 core concepts.
 
-**题量**:每个核心概念出 1 到 2 题(一个考理解,内容支持时一个考应用或因果);加上卡点、上一轮错题、已核实勘误涉及的独立概念(同一概念合并,不重复出题)。总题量不超过 `quiz_questions`(默认 10),不设固定题量或下限,内容少时 1 到 3 题也正常,不为凑数出题。需要覆盖的独立概念超过上限时,按"卡点/错题 > 已核实勘误 > 一般覆盖面"取舍,其余留到讲解或复习中处理,不强塞。
+**Question count**: write 1 to 2 questions per core concept (one testing understanding, plus one testing application or causality when content supports it); add independent concepts from sticking points, previous-round wrong answers, and verified errata (merge the same concept; do not repeat questions). Total questions must not exceed `quiz_questions` (default 10); there is no fixed count or lower bound—1 to 3 questions is also fine for little content; do not pad. If the number of independent concepts to cover exceeds the limit, prioritize "sticking points/wrong answers > verified errata > general coverage" and leave the rest for teaching or review; do not force them in.
 
-**层级自然选择**:不按固定比例分配布鲁姆层级,按内容标注层级。内容支持时至少 1 题考应用、因果或反事实;评价与创造只在自然合适时出,没有就不出。
+**Choose levels naturally**: do not allocate Bloom levels by fixed proportions; label levels according to content. When content supports it, include at least 1 question testing application, causality, or counterfactuals; evaluation and creation only when naturally appropriate, otherwise omit.
 
-**标定核心题**:考核心概念的题标为核心,数量随核心概念数自然决定,不设比例配额。核心题清单在施测前确定,不在批改后调整。
+**Mark core questions**: mark questions testing core concepts as core; the count follows the number of core concepts naturally, with no fixed quota. The core-question list is fixed before administering the quiz and is not adjusted after grading.
 
-**重测与纠错**:重测必须覆盖上一轮错题和卡点涉及的概念;优先换问法或换情境,内容单薄时允许保留原题或只换表述,不要求完全没见过的新题。题目不直接抄原文。本单元有 `已核实` 勘误时其中的独立概念要有题覆盖;`有争议` 条目只考"各方观点和依据",不考唯一答案。
+**Retesting and error correction**: retests must cover concepts from the previous round's wrong answers and sticking points; prefer new phrasings or situations; when content is thin, keeping the original question or changing only the wording is allowed—completely unseen new questions are not required. Do not copy original text directly into questions. If this unit has `verified` errata, their independent concepts must be covered by questions; `contested` entries only test "each side's view and basis", not a single answer.
 
-需要看图或代码的题,把图重画(Mermaid/ASCII)或把代码片段贴进题干,不要求用户去看原文;出题前按档案"核对出处"一节看过原图或用 `studykit repo show` 读过代码,确保题目和答案与原文一致。
+For questions that need a figure or code, redraw the figure (Mermaid/ASCII) or paste the code snippet into the question stem so the user does not need to look at the original; before writing questions, look at the original figure or read the code via `studykit repo show` per the `Verifying citations` section of the profile, to ensure questions and answers match the original.
 
-## 施测
-**一次只出一题**,等用户作答。不告诉用户哪些是核心题。不给提示,除非用户明确求助(求助的题计为部分得分上限 1 分)。批改时对照原文(repo 用 `studykit repo show` 核对),给分 0 / 1 / 2:
-- 2 分:要点完整且正确
-- 1 分:部分正确或表述含糊
-- 0 分:错误或未答
+## Administering
+**Ask one question at a time**, waiting for the user's answer. Do not tell the user which questions are core. Give no hints unless the user explicitly asks for help (a question where help was given caps at 1 point). Grade against the original text (use `studykit repo show` to check repo code), scoring 0 / 1 / 2:
+- 2: complete and correct points
+- 1: partially correct or vague
+- 0: wrong or no answer
 
-每题批改后给:得分、对在哪、缺或错在哪、出处(按档案的引用格式)。
+After grading each question, give: score, what was right, what was missing or wrong, and the citation (in the profile's citation format).
 
-涉及勘误的题以 `已核实` 勘误的权威说法为准。用户按资料里的旧说法作答:指出差异和勘误编号,该要点最多给 1 分,"作答摘要"注明"按资料旧说法";出处写原位置加 `;E03`。
+Questions involving errata take the authoritative claim from `verified` errata. If the user answers using the old claim in the material: point out the difference and the erratum id, give at most 1 point for that point, note "using old material claim" in the "Answer summary", and write the original location plus `; erratum E03` as the citation.
 
-## 结果与关卡
-全部做完后统计:得分率 = 总分 ÷ (2 × 题数);通过所需总分 = 向上取整(`(quiz_pass_percent / 100)` × 2 × 题数),如 80%、5 题(满分 10)需 ≥ 8 分。
-- **通过**:总分 ≥ 通过所需总分且没有核心题得 0 分。
-- **未通过**:列出薄弱点和对应小节(repo 是站点),建议回到讲解针对这些小节重讲,然后再测。不推进。
+## Results and gate
+After all questions, compute: score rate = total score ÷ (2 × number of questions); required total to pass = ceil(`(quiz_pass_percent / 100)` × 2 × number of questions), e.g. 80% with 5 questions (max 10) needs ≥ 8.
+- **Passed**: total ≥ required total and no core question scored 0.
+- **Failed**: list weak points and corresponding sections (stations for repo), suggest going back to teaching for those sections, then retest. Do not advance.
 
-## 记录
-1. 写 `<src>/quizzes/<单元>.md`(没有就创建,标题 `# <单元> 测验:<标题>`),追加一轮:`## 第 k 轮(YYYY-MM-DD)`,表格 `| # | 层级 | 核心 | 题目 | 作答摘要 | 得分 | 出处 |`("核心"列写 `是` 或留空),末尾写总分、是否通过、错题清单。不覆盖已有轮次。
-2. 运行 `studykit progress set --source <资料名> --unit <单元> --status <已测|已讲> --quiz <本轮百分比>`:通过用 `已测`,未通过用 `已讲`(同状态更新,只写测验列)。
-3. `sessions/YYYY-MM-DD.md` 追加 `## 测验 <单元>`:得分、通过与否、错题涉及的概念、下一步。
-4. 通过后只提示"这个单元可以沉淀了",**不要**自行生成笔记和卡片,由 study 经用户确认后进行。
+## Recording
+1. Write `<src>/quizzes/<unit>.md` (create if absent, title `# <unit> Quiz: <title>`), appending a round: `## Round k (YYYY-MM-DD)`, table `| # | Level | Core | Question | Answer summary | Score | Source |` (Core column is `yes` or blank), ending with `Total: ...`, `Result: passed|failed`, `Wrong: ...` (the wrong-answer list). Do not overwrite existing rounds.
+2. Run `studykit progress set --source <material-name> --unit <unit> --status <quizzed|taught> --quiz <this round's percentage>`: use `quizzed` if passed, `taught` if failed (same status update, writing only the quiz column).
+3. Append `## Quiz <unit>` to `sessions/YYYY-MM-DD.md`: score, pass/fail, concepts involved in wrong answers, next step.
+4. After passing, only prompt "This unit can now be consolidated"; **do not** generate notes and cards yourself—`study` does that after user confirmation.

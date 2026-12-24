@@ -1,21 +1,21 @@
-"""PDF 文本层的版面还原:用 PDFium(pypdfium2)给出的逐字坐标,排成等宽文本。
+"""Reconstruct PDF text-layer layout: lay out per-character coordinates from PDFium (pypdfium2) as monospace text.
 
-为什么不用现成的 layout 文本:pdftotext 不能 pip 安装,还会丢代码缩进;pypdf 的 layout 模式
-在 CJK 字体切换处会把多段文字算到同一横坐标(实测把 "a、b、c" 排成 "a、bc")。PDFium 的逐字坐标可靠,
-所以这里自己排版,只做分章规则(pdf.py)需要的事:行、行首缩进、行内空白、段间空行。
+Why not use ready-made layout text: pdftotext cannot be installed via pip and drops code indentation;
+pypdf's layout mode puts multiple text runs at the same x coordinate when CJK fonts switch (in testing it laid out "a、b、c" as "a、bc").
+PDFium's per-character coordinates are reliable, so we do our own layout here and only handle what the chapter-splitting rules (pdf.py) need: lines, line-start indentation, intra-line whitespace, blank lines between paragraphs.
 
-规则:
-- 只取裁切框(CropBox)内的字符:印刷用的隐藏信息(如页面底边外的编码文字)会留下乱码行;
-- 同一位置重复绘制的同一个字(加粗、描边效果)只保留一次;旋转文字(侧边栏)丢弃并计数;
-- 字号取宽松字框(loose char box)的高度,不用 PDF 的 Tf 字号(很多 PDF 用文本矩阵缩放,Tf 恒为 1);
-- 按基线聚类成行,上标、下标归入所在行;
-- 行首缩进按"列宽"换算成空格:CJK 书列宽 = 汉字宽度的一半,西文书列宽 = 正文字符宽度的中位数;
-  等宽字体的行(代码)按它自己的字宽换算,4 个空格的缩进就是 4 列;
-- 行内:两字之间有可见空隙时补空格(CJK 字之间只在空隙超过 1 个字宽时才补),
-  空隙超过约 2 列时按横坐标对齐到列(表格、代码注释、图中的并排标签);
-- 两行基线距离超过 1.9 倍字号时插入空行(段落、图表与正文之间)。
+Rules:
+- Take only characters inside the CropBox: hidden print information (such as encoded text outside the page bottom edge) leaves garbled lines;
+- Keep the same character drawn repeatedly at the same position (bold, stroke effects) only once; drop rotated text (sidebars) and count it;
+- Use the height of the loose char box as the font size, not the PDF Tf size (many PDFs use text-matrix scaling and Tf stays 1);
+- Cluster by baseline into lines, assigning superscripts and subscripts to their line;
+- Convert line-start indentation to spaces by "column width": CJK books use half a Han character width per column, Latin books use the median body character width;
+  monospace lines (code) use their own character width, so a 4-space indent is 4 columns;
+- Within a line: insert a space when there is a visible gap between two characters (between CJK characters, only when the gap exceeds 1 character width),
+  align to columns by x coordinate when the gap exceeds about 2 columns (tables, code comments, side-by-side labels in figures);
+- Insert a blank line when the baseline distance between two lines exceeds 1.9 times the font size (between paragraphs, figures and body text).
 
-输出:每页一个字符串;另给出每页里等宽字体行的行号集合,供分章规则识别代码块。
+Output: one string per page; also the set of line numbers of monospace lines on each page, for the chapter-splitting rules to recognize code blocks.
 """
 from __future__ import annotations
 
@@ -31,20 +31,20 @@ import pypdfium2.raw as raw
 WIDE = re.compile("[ᄀ-ᅟ⺀-〾ぁ-㏿㐀-䶿一-鿿ꀀ-꓏가-힣豈-﫿︰-﹏＀-｠￠-￦]")
 LIGATURES = {"ﬀ": "ff", "ﬁ": "fi", "ﬂ": "fl", "ﬃ": "ffi", "ﬄ": "ffl", "ﬅ": "st", "ﬆ": "st"}
 SKIP = {"\r", "\n", "\x00", "￾", "￿"}
-LINE_TOL = 0.45      # 基线差 < 行高 × 该值:同一行(容纳上标、下标)
-GAP_SPACE = 0.15     # 字距 > 字号 × 该值:补一个空格
-GAP_CJK = 0.9        # 两个 CJK 字之间,字距 > 字号 × 该值才补空格(排版的字间距不算)
-GAP_ALIGN = 2.2      # 字距 > 列宽 × 该值:按横坐标对齐到列
-BLANK_LINE = 1.9     # 行距 > 字号 × 该值:插入空行
+LINE_TOL = 0.45      # baseline diff < line height × this value: same line (accommodates superscripts/subscripts)
+GAP_SPACE = 0.15     # letter gap > font size × this value: insert one space
+GAP_CJK = 0.9        # between two CJK characters, insert a space only when gap > font size × this value (typesetting spacing does not count)
+GAP_ALIGN = 2.2      # gap > column width × this value: align to columns by x coordinate
+BLANK_LINE = 1.9     # line spacing > font size × this value: insert a blank line
 
 
 @dataclass
 class Char:
     c: str
-    x: float      # 起笔位置(origin x)
-    x1: float     # 字框右边
-    y: float      # 基线
-    size: float   # 字号(宽松字框高度)
+    x: float      # starting pen position (origin x)
+    x1: float     # right edge of the char box
+    y: float      # baseline
+    size: float   # font size (height of loose char box)
     wide: bool
 
 
@@ -55,7 +55,7 @@ def _chars(page: pdfium.PdfPage, stats: dict) -> list[Char]:
     ox, oy = ctypes.c_double(), ctypes.c_double()
     try:
         for i in range(tp.count_chars()):
-            if raw.FPDFText_IsGenerated(tp, i) == 1:  # PDFium 自己推断补的空格和换行
+            if raw.FPDFText_IsGenerated(tp, i) == 1:  # spaces and line breaks inferred by PDFium itself
                 continue
             code = raw.FPDFText_GetUnicode(tp, i)
             c = chr(code) if code < 0x110000 else "�"
@@ -71,13 +71,13 @@ def _chars(page: pdfium.PdfPage, stats: dict) -> list[Char]:
             if not (left - 1 <= cx <= right + 1 and bottom - 1 <= cy <= top + 1):
                 stats["outside"] += 1
                 continue
-            if c == "\x02":  # PDFium 用 U+0002 表示行末连字符
+            if c == "\x02":  # PDFium uses U+0002 for a line-end hyphen
                 c = "-"
-            c = LIGATURES.get(c, c)  # 连字拆回普通字母,便于搜索
+            c = LIGATURES.get(c, c)  # split ligatures back into ordinary letters for searchability
             if ord(c) < 0x20 and c != "\t":
                 stats["control"] += 1
                 continue
-            if c.isspace() and c != "　":  # 全角空格是排版内容(图题编号后、页眉),保留
+            if c.isspace() and c != "　":  # full-width space is typeset content (after figure numbers, headers); keep it
                 c = " "
             key = (c, round(ox.value), round(oy.value))
             if c != " " and key in seen:
@@ -96,7 +96,7 @@ def _lines(chars: list[Char]) -> list[list[Char]]:
     for ch in sorted(chars, key=lambda k: (-k.y, k.x)):
         if lines and ref_y - ch.y < LINE_TOL * max(ch.size, ref_size):
             lines[-1].append(ch)
-            if ch.c != " " and ch.size > ref_size:  # 行的基准用本行最大的字
+            if ch.c != " " and ch.size > ref_size:  # use the largest character in the line as its reference
                 ref_y, ref_size = ch.y, ch.size
         else:
             lines.append([ch])
@@ -112,7 +112,7 @@ def _lines(chars: list[Char]) -> list[list[Char]]:
 
 
 def _col_width(lines: list[list[Char]]) -> float:
-    """1 列的宽度。CJK 页:相邻汉字起笔间距的中位数的一半(1 个汉字 = 2 列);西文页:字符起笔间距的中位数。"""
+    """Width of 1 column. CJK pages: half the median starting-pen spacing between adjacent Han characters (1 Han character = 2 columns); Latin pages: median starting-pen spacing of characters."""
     wide = [b.x - a.x for line in lines for a, b in zip(line, line[1:])
             if a.wide and b.wide and 0 < b.x - a.x < 1.5 * a.size]
     if len(wide) >= 20:
@@ -122,7 +122,7 @@ def _col_width(lines: list[list[Char]]) -> float:
 
 
 def _advances(line: list[Char]) -> list[float]:
-    """同一行里紧挨着的两个非空白字符的起笔间距(中间隔着空格字符或明显空隙的不算)。"""
+    """Starting-pen spacing between two adjacent non-whitespace characters on the same line (excluding pairs separated by a space character or an obvious gap)."""
     out = []
     for a, b in zip(line, line[1:]):
         if a.c == " " or b.c == " " or a.wide or b.wide:
@@ -134,7 +134,7 @@ def _advances(line: list[Char]) -> list[float]:
 
 
 def _code_prefix(line: list[Char]) -> list[Char]:
-    """行首到第一个大空隙(>1.5 字号)为止的部分:代码行右侧常有正文字体的旁注或中文注释。"""
+    """Part from line start to the first large gap (>1.5 font size): code lines often have marginal notes or Chinese comments in body font to the right."""
     solid = [k for k, ch in enumerate(line) if ch.c != " "]
     for a, b in zip(solid, solid[1:]):
         if line[b].x - line[a].x1 > 1.5 * line[a].size:
@@ -143,7 +143,7 @@ def _code_prefix(line: list[Char]) -> list[Char]:
 
 
 def _mono_width(line: list[Char]) -> float | None:
-    """等宽字体的行(代码):行首代码部分相邻字符的起笔间距几乎一样。返回字宽,不是则 None。"""
+    """Monospace lines (code): starting-pen spacing of adjacent characters in the leading code part is nearly constant. Returns the character width, or None if not monospace."""
     line = _code_prefix(line)
     if any(ch.wide for ch in line):
         return None
@@ -157,7 +157,7 @@ def _mono_width(line: list[Char]) -> float | None:
 
 def _render_line(line: list[Char], left: float, cw: float, run: tuple[float, float] | None) -> str:
     mono = run is not None
-    code_end = len(_code_prefix(line)) if run else 0  # 代码部分之后(旁注)按正文规则排
+    code_end = len(_code_prefix(line)) if run else 0  # after the code part (marginal notes), lay out by body-text rules
     parts: list[str] = []
     cur = 0
     prev: Char | None = None
@@ -176,20 +176,21 @@ def _render_line(line: list[Char], left: float, cw: float, run: tuple[float, flo
         else:
             gap = ch.x - prev.x1
             if mono:
-                n = max(col - cur, 0)  # 代码:严格按列,保留对齐用的多个空格
+                n = max(col - cur, 0)  # code: strictly by column, preserving multiple spaces used for alignment
             elif gap > GAP_ALIGN * cw:
                 n = max(col - cur, 1)
             elif prev.wide and ch.wide:
                 n = 1 if gap > GAP_CJK * ch.size else 0
             elif prev.c.isascii() and prev.c.isdigit() and 0.7 * ch.size <= gap <= 1.05 * ch.size \
                     and (ch.wide or _cjk_line(line)):
-                # 编号后空 1 个汉字宽(如 "图 2.2　标题"、"2.2　小节"):中文排版的全角空格,分章规则靠它认图题
+                # 1 Han-character-wide space after a number (full-width space after figure and section numbers):
+                # the full-width space left by CJK typesetting; the chapter rules rely on it to recognize captions
                 parts.append("　")
                 parts.append(ch.c)
                 cur += 2 + (2 if ch.wide else len(ch.c))
                 prev = ch
                 continue
-            elif len(prev.c) > 1 and gap < 0.4 * ch.size:  # 连字的字框偏窄,别在它后面误加空格
+            elif len(prev.c) > 1 and gap < 0.4 * ch.size:  # ligature char boxes are narrow; don't add a stray space after them
                 n = 0
             elif gap > GAP_SPACE * max(ch.size, prev.size) or _space_between(line, prev, ch):
                 n = 1
@@ -207,7 +208,7 @@ def _cjk_line(line: list[Char]) -> bool:
 
 
 def _space_between(line: list[Char], a: Char, b: Char) -> bool:
-    """PDF 里显式写了空格字符(且不是 CJK 字之间的排版空格)。"""
+    """A space character was explicitly present in the PDF (and it is not typesetting spacing between CJK characters)."""
     return any(ch.c == " " and a.x < ch.x < b.x for ch in line)
 
 
@@ -236,10 +237,12 @@ def page_layout(page: pdfium.PdfPage, stats: dict) -> tuple[str, list[int]]:
 
 
 def _mono_runs(lines: list[list[Char]]) -> dict[int, tuple[float, float]]:
-    """把连续的等宽字体行归成代码块,返回 {行号: (块最左起笔 x, 代码字宽)}。
+    """Group consecutive monospace lines into code blocks; returns {line index: (leftmost pen x of block, code char width)}.
 
-    块内的短行(如只有行号的空代码行 "6:")字太少判断不了字体,只要字号相同、没有 CJK,也并入前后的块。
-    整块的缩进按块最左边的位置算,块内各行按代码字宽算,这样 2 格、4 格缩进都原样保留。
+    Short lines inside a block (such as a blank code line showing only a line number "6:") have too few characters to determine the font;
+    if they have the same font size and no CJK, merge them into the surrounding block.
+    The block's indentation is computed from its leftmost position, and each line in the block uses the code char width,
+    so 2-space and 4-space indentation are preserved exactly.
     """
     widths = [_mono_width(line) for line in lines]
     sizes = [statistics.median(ch.size for ch in line if ch.c != " ") for line in lines]
@@ -273,7 +276,7 @@ def new_stats() -> dict:
 
 
 def document_layout(path: str) -> tuple[list[str], list[list[int]], dict]:
-    """返回(每页文本, 每页等宽行的行号, 过滤统计)。"""
+    """Return (per-page text, per-page line numbers of monospace lines, filter stats)."""
     doc = pdfium.PdfDocument(path)
     try:
         stats = new_stats()

@@ -1,18 +1,18 @@
-"""学习工作区的复习调度(FSRS),跨资料、跨类型。在工作区根目录或其任意子目录运行,或加 --root。
+"""Review scheduling (FSRS) for the learning workspace, across materials and types. Run at the workspace root or any subdirectory, or pass --root.
 
   studykit review today
-  studykit review due [--date YYYY-MM-DD] [--source 资料] [--limit N] [--count]
-  studykit review grade --file <资料>/cards/<单元>.md --id <卡片id> --grade 0|1|2|3 [--date YYYY-MM-DD]
+  studykit review due [--date YYYY-MM-DD] [--source material] [--limit N] [--count]
+  studykit review grade --file <material>/cards/<unit>.md --id <card id> --grade 0|1|2|3 [--date YYYY-MM-DD]
   studykit review queue [--date YYYY-MM-DD]
-  studykit review units [--source 资料]
-  studykit review sync [--source 资料] [--date YYYY-MM-DD]   按巩固情况同步进度表 已沉淀 ↔ 已复习
+  studykit review units [--source material]
+  studykit review sync [--source material] [--date YYYY-MM-DD]   sync progress table consolidated <-> reviewed according to consolidation
 
-评分:0 忘了, 1 模糊, 2 想起, 3 轻松,对应 FSRS 的 Again/Hard/Good/Easy。
-调度用 FSRS(py-fsrs,Anki 默认的间隔重复算法),按天调度:不使用分钟级的学习步,每次评分后下一次至少隔一天。
-units 输出每个单元卡片的巩固情况:该单元所有卡当前间隔(due − last_review)>= MASTERED_INTERVAL 天时
-consolidated=true,study-review 据此把单元状态设为"已复习"(否则保持"已沉淀")。
-JSON 里的 material 是资料文件夹名;source 是卡片的出处字段。
-卡片格式见 cards.py:`## card <id>` 后紧跟 8 行 `- key: value` 元数据。
+Grades: 0 forgot, 1 fuzzy, 2 remembered, 3 easy, corresponding to FSRS Again/Hard/Good/Easy.
+Scheduling uses FSRS (py-fsrs, Anki's default spaced-repetition algorithm), scheduled by day: no minute-level learning steps; intervals are at least one day after each grade.
+units outputs each unit's card consolidation: when every card in the unit has a current interval (due - last_review) >= MASTERED_INTERVAL days,
+consolidated=true, and study-review sets the unit status to "reviewed" accordingly (otherwise it stays "consolidated").
+JSON material is the material folder name; source is the card's source field.
+Card format: see cards.py: `## card <id>` followed immediately by 8 `- key: value` metadata lines.
 """
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ META = re.compile(r"^- (\w+):\s*(.*?)\s*$")
 QA = re.compile(r"\*\*Q:\*\*\s*(.*?)\s*\*\*A:\*\*\s*(.*)", re.S)
 SCHED_KEYS = ("due", "stability", "difficulty", "reps", "lapses", "last_review")
 UNIT = re.compile(r"^(?:ch|u)\d{2}$")
-MASTERED_INTERVAL = 21  # 天;一个单元所有卡的间隔都达到它,才算"已复习"(进入长期记忆)
+MASTERED_INTERVAL = 21  # days; a unit counts as "reviewed" (in long-term memory) only when all its cards reach this interval
 RATINGS = {0: Rating.Again, 1: Rating.Hard, 2: Rating.Good, 3: Rating.Easy}
 SCHEDULER = Scheduler(learning_steps=(), relearning_steps=(), enable_fuzzing=False)
 
@@ -127,7 +127,7 @@ def at_noon(d: dt.date) -> dt.datetime:
 
 
 def schedule(card, grade, base):
-    """card 是 card_view 的结果;返回要写回的调度字段。"""
+    """card is the result of card_view; return the scheduling fields to write back."""
     reviewed = card["reps"] > 0 and card["stability"] > 0
     fc = Card(
         state=State.Review if reviewed else State.Learning,
@@ -158,7 +158,7 @@ def cmd_due(args):
     root = find_root(args.root)
     today = get_date(args.date).isoformat()
     due = [c for c in all_cards(root, args.source) if c["due"] and c["due"] <= today]
-    due.sort(key=lambda c: (c["due"], -c["difficulty"]))  # 先到期的先复习,同一天里难的先
+    due.sort(key=lambda c: (c["due"], -c["difficulty"]))  # earliest due first; within the same day, harder first
     if args.count:
         by_source = {}
         for c in due:
@@ -175,28 +175,28 @@ def cmd_grade(args):
     root = find_root(args.root)
     path = workspace_file(root, args.file)
     if not path.is_relative_to(root) or not path.is_file():
-        sys.exit(f"文件不在工作区内或不存在: {args.file}")
-    with open(path, encoding="utf-8", newline="") as f:  # 不转换换行,保留 \r 以便原样写回
+        sys.exit(f"file is outside the workspace or does not exist: {args.file}")
+    with open(path, encoding="utf-8", newline="") as f:  # do not translate newlines; preserve \r for writing back unchanged
         text = f.read()
     lines, cards = parse(text)
     target = next((c for c in cards if c["id"] == args.id), None)
     if target is None:
-        sys.exit(f"找不到卡片: {args.id}")
+        sys.exit(f"card not found: {args.id}")
     missing = [k for k in SCHED_KEYS if k not in target["meta_idx"]]
     if missing:
-        sys.exit(f"卡片缺少调度字段: {missing}")
+        sys.exit(f"card is missing scheduling fields: {missing}")
     new = schedule(card_view(root, path, target), args.grade, get_date(args.date))
     for key in SCHED_KEYS:
         idx = target["meta_idx"][key]
         tail = "\r" if lines[idx].endswith("\r") else ""
         lines[idx] = f"- {key}: {new[key]}{tail}"
-    with open(path, "w", encoding="utf-8", newline="") as f:  # 原样保留文件已有的换行风格
+    with open(path, "w", encoding="utf-8", newline="") as f:  # preserve the file's existing newline style
         f.write("\n".join(lines))
     emit({"id": args.id, **new}, indent=None)
 
 
 def unit_views(root, source_filter=None):
-    """每个有卡片的单元的巩固情况(progress sync 也用)。"""
+    """Consolidation status for each unit with cards (also used by progress sync)."""
     out = []
     for src in card_sources(root):
         if source_filter and src.name != source_filter:
@@ -259,55 +259,55 @@ def cmd_queue(args):
             n_over += c_over
             n_week += c_week
         out = [
-            "# 复习队列",
+            "# Review queue",
             "",
-            f"> 由 `studykit review queue` 自动生成,请勿手改。更新日期:{today}",
+            f"> Generated by `studykit review queue`. Do not edit by hand. Updated: {today}",
             "",
-            f"- 卡片总数:{total}",
-            f"- 今日到期(含逾期):{n_due}(其中逾期 {n_over})",
-            f"- 未来 7 天到期:{n_week}",
+            f"- Total cards: {total}",
+            f"- Due today (including overdue): {n_due} (overdue {n_over})",
+            f"- Due in the next 7 days: {n_week}",
             "",
-            "## 按单元",
+            "## By unit",
             "",
-            "| 单元 | 卡片数 | 今日到期 | 逾期 | 未来7天 |",
+            "| Unit | Cards | Due today | Overdue | Next 7 days |",
             "|---|---|---|---|---|",
         ]
         out += [f"| {r[0]} | {r[1]} | {r[2]} | {r[3]} | {r[4]} |" for r in rows]
-        out += ["", "## 未来 7 天", ""]
-        out += [f"- {d}:{n} 张" for d, n in sorted(upcoming.items())] or ["- 无"]
+        out += ["", "## Next 7 days", ""]
+        out += [f"- {d}: {n} cards" for d, n in sorted(upcoming.items())] or ["- None"]
         (src / "review").mkdir(exist_ok=True)
         with open(src / "review" / "queue.md", "w", encoding="utf-8", newline="\n") as f:
             f.write("\n".join(out) + "\n")
-        print(f"{src.name}: 总 {total},今日到期 {n_due},未来7天 {n_week}")
+        print(f"{src.name}: {total} total, {n_due} due today, {n_week} due in the next 7 days")
 
 
 def register(sub):
     common = argparse.ArgumentParser(add_help=False)
-    common.add_argument("--root", help="工作区根(含 _config/ 的目录);省略时从当前目录向上找")
-    p = sub.add_parser("review", help="间隔复习调度")
+    common.add_argument("--root", help="workspace root (directory containing _config/); if omitted, search upward from the current directory")
+    p = sub.add_parser("review", help="spaced review scheduling")
     s = p.add_subparsers(dest="review_cmd", required=True)
     q = s.add_parser("today", parents=[common])
     q.add_argument("--date")
     q.set_defaults(fn=cmd_today)
-    q = s.add_parser("due", parents=[common], help="列出到期卡片(JSON)")
+    q = s.add_parser("due", parents=[common], help="list due cards (JSON)")
     q.add_argument("--date")
     q.add_argument("--source")
     q.add_argument("--limit", type=int, default=0)
     q.add_argument("--count", action="store_true")
     q.set_defaults(fn=cmd_due)
-    q = s.add_parser("grade", parents=[common], help="评分并回写调度字段")
+    q = s.add_parser("grade", parents=[common], help="grade a card and write back scheduling fields")
     q.add_argument("--file", required=True)
     q.add_argument("--id", required=True)
     q.add_argument("--grade", type=int, required=True, choices=[0, 1, 2, 3])
     q.add_argument("--date")
     q.set_defaults(fn=cmd_grade)
-    q = s.add_parser("queue", parents=[common], help="刷新各资料的 review/queue.md")
+    q = s.add_parser("queue", parents=[common], help="refresh each material's review/queue.md")
     q.add_argument("--date")
     q.set_defaults(fn=cmd_queue)
-    q = s.add_parser("units", parents=[common], help="各单元卡片巩固情况")
+    q = s.add_parser("units", parents=[common], help="card consolidation status per unit")
     q.add_argument("--source")
     q.set_defaults(fn=cmd_units)
-    q = s.add_parser("sync", parents=[common], help="按巩固情况同步进度表的 已沉淀 ↔ 已复习")
+    q = s.add_parser("sync", parents=[common], help="sync progress table consolidated <-> reviewed based on consolidation")
     q.add_argument("--source")
     q.add_argument("--date")
     q.set_defaults(fn=cmd_sync)

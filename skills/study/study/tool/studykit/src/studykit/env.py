@@ -1,9 +1,9 @@
-"""环境检查与日期。
+"""Environment checks and dates.
 
-  studykit env      PDF/EPUB 提取和网页抓取在任何装了 studykit 的机器上都可用;这里检查外部工具:
-                    git(源码仓库类型需要)、ocrmypdf 与 tesseract(仅扫描件 OCR 需要)
-  studykit today    今天的日期 YYYY-MM-DD
-  studykit tmpdir [--remove PATH]   在系统临时目录建一个工作用的临时目录并打印路径;--remove 删除它
+  studykit env      PDF/EPUB extraction and web fetching work on any machine with studykit installed; this checks external tools:
+                    git (needed for source repositories), ocrmypdf and tesseract (only needed for scanned OCR)
+  studykit today    today's date YYYY-MM-DD
+  studykit tmpdir [--remove PATH]   create a working temporary directory under the system temp directory and print its path; --remove deletes it
 """
 from __future__ import annotations
 
@@ -19,8 +19,8 @@ from pathlib import Path
 from . import __version__
 from .common import emit
 
-OCR_HINT = ("只有扫描件(无文本层)才需要 OCR:安装 ocrmypdf 和 tesseract(含 chi_sim 等所需语言包),"
-            "各系统的安装方法见 https://ocrmypdf.readthedocs.io/en/latest/installation.html")
+OCR_HINT = ("OCR is only needed for scanned documents (no text layer): install ocrmypdf and tesseract (with the needed language packs such as chi_sim);"
+            " see https://ocrmypdf.readthedocs.io/en/latest/installation.html for installation instructions on each platform")
 
 
 def _ver(name):
@@ -30,8 +30,8 @@ def _ver(name):
         return None
 
 
-GIT_HINT = ("学源码仓库需要 git:Windows `winget install --id Git.Git -e`;macOS `xcode-select --install` 或 "
-            "`brew install git`;Linux 用发行版的包管理器(如 `apt install git`)")
+GIT_HINT = ("Learning source repositories requires git: on Windows `winget install --id Git.Git -e`; on macOS `xcode-select --install` or "
+            "`brew install git`; on Linux use your distribution's package manager (e.g. `apt install git`)")
 
 
 def git_version():
@@ -64,7 +64,7 @@ def cmd_env(_args):
     if not ocr_ready:
         hints.append(OCR_HINT)
     elif "chi_sim" not in langs:
-        hints.append("tesseract 缺少中文语言包 chi_sim(只读西文书可忽略)")
+        hints.append("tesseract is missing the Simplified Chinese language pack chi_sim (ignore for Western-language books)")
     emit({
         "studykit": __version__,
         "python": sys.version.split()[0],
@@ -97,16 +97,16 @@ def cmd_tmpdir(args):
         return
     target = Path(args.remove).resolve()
     base = Path(tempfile.gettempdir()).resolve()
-    # 只删本命令建的目录,防止误删
+    # only delete directories created by this command, to prevent accidental deletion
     if target.parent != base or not target.name.startswith(TMP_PREFIX):
-        sys.exit(f"拒绝删除:{target} 不是 `studykit tmpdir` 建的临时目录")
+        sys.exit(f"refusing to delete: {target} is not a temporary directory created by `studykit tmpdir`")
     shutil.rmtree(target, ignore_errors=True)
-    print(f"已删除 {target}")
+    print(f"deleted {target}")
 
 
 def register(sub):
-    sub.add_parser("env", help="环境检查").set_defaults(fn=cmd_env)
-    sub.add_parser("today", help="今天的日期").set_defaults(fn=cmd_today)
-    p = sub.add_parser("tmpdir", help="建立或删除临时工作目录")
+    sub.add_parser("env", help="environment check").set_defaults(fn=cmd_env)
+    sub.add_parser("today", help="today's date").set_defaults(fn=cmd_today)
+    p = sub.add_parser("tmpdir", help="create or remove a temporary working directory")
     p.add_argument("--remove", metavar="PATH")
     p.set_defaults(fn=cmd_tmpdir)

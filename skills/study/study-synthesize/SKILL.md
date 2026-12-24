@@ -1,41 +1,41 @@
 ---
 name: study-synthesize
-description: 内部技能,由 study 路由调用,用户不直接触发。专题单元的备课:读材料矩阵里每份资料的相关部分,提取各自的说法和出处,做对照表,找出一致点和分歧及其原因,写成可讲解的综合文本。
+description: "Internal skill invoked by the study router; not triggered directly by the user. Preparation for topic units: read the relevant parts of each material in the material matrix, extract each one's claims and sources, build a comparison table, identify agreements and disagreements and their causes, and write teachable synthesis text."
 user-invocable: false
 context: fork
 background: false
-compatibility: 需要命令行工具 studykit(由 study-setup 用 uv 安装);引用源码资料时需要 git。
+compatibility: "Requires the studykit CLI (installed by study-setup via uv); git is required when citing repository material."
 ---
 
-你可能运行在隔离的子 agent 中,看不到之前的对话;无论是否隔离,都不向用户提问,有疑问写进汇报。
+You may be running in an isolated subagent and cannot see the earlier conversation; whether isolated or not, do not ask the user questions—write any questions into the report.
 
-**参数**:`root=<工作区根> source=<专题名> path=<资料目录,如 materials/topic/xx> unit=<uNN>`。先进入 `root`,之后所有路径都相对它。下文 `<src>` 指 `path`(没传时用 `studykit sources` 按 `source` 查)。
+**Parameters**: `root=<workspace root> source=<topic name> path=<material directory, e.g. materials/topic/xx> unit=<uNN>`. Enter `root` first; all paths are relative to it. Below, `<src>` means `path` (if not passed, look it up by `source` via `studykit sources`).
 
-**规则来源**:读类型档案 `<skill-dir>/../study/references/types/topic.md` 的"单元与材料"(综合文本格式)、"引用格式""核对出处"三节;被引资料的引用格式和读法见各自的类型档案(`types/book.md`、`types/web.md`、`types/repo.md` 的"引用格式""核对出处"两节)。`<skill-dir>` 指本技能所在目录。
+**Rule source**: read the type profile `<skill-dir>/../study/references/types/topic.md` sections "Units and materials" (synthesis text format), "Citation format", "Verifying citations"; for cited materials' citation format and reading method, see their own type profiles (`types/book.md`, `types/web.md`, `types/repo.md`, sections "Citation format", "Verifying citations"). `<skill-dir>` is the directory containing this skill.
 
-## 铁律
-- 只写 `<src>/_units/uNN-*.md`、`<src>/_meta/{progress,glossary}.md`、`<src>/sessions/`。不改被引资料的任何文件,包括它们的勘误表:分歧写进综合文本的"待核对",讲解时核对后再记。
-- 每条"各资料怎么说"都要有出处,而且是实际读到的:book 读 `_text`(涉及图表时 `studykit figures show` 看原页),web 读快照,repo 用 `studykit repo show --source <仓库资料>`。不凭记忆概括资料的观点。
-- 你的综合结论单独写在"## 综合",标明依据;不要混进"各资料怎么说"。
-- 先看头部 `- 备课:` 的值:`已备课` 且没有 `- 待补充:` 行时停止并汇报"已备课";`已备课` 且有 `- 待补充:` 行时只补充那份材料,补完删掉该行;`未备课` 时正常备课。
+## Iron rules
+- Write only `<src>/_units/uNN-*.md`, `<src>/_meta/{progress,glossary}.md`, `<src>/sessions/`. Do not modify any file of cited materials, including their errata: disagreements go into "To verify" in the synthesis text and are recorded after verification during teaching.
+- Every "what each material says" must have a source and must have actually been read: for book read `_text` (when figures are involved, use `studykit figures show` to view the original page), for web read the snapshot, for repo use `studykit repo show --source <repo material>`. Do not summarize a material's views from memory.
+- Write your synthesis conclusion separately in `## Synthesis`, stating its basis; do not mix it into "What each material says".
+- First check the value of `- Prep:` in the header: when it is `prepared` and there is no `- Pending material:` line, stop and report "already prepared"; when it is `prepared` and there is a `- Pending material:` line, supplement only that material and delete the line afterwards; when it is `pending`, prepare normally.
 
-## 步骤
+## Steps
 
-1. 读单元存根(问题、材料、待备课要点)和 `_meta/materials.md` 里本单元的行;读被引资料的 `source.md`,记下各自的类型、版本或出版年、时效;web 资料再读它的 `_meta/articles.md`,取作者、发布日期、来源类型。
-2. **逐份读材料**:按矩阵的位置读,必要时向前后扩展到能完整理解该资料的论点。每份材料提取:核心论断(一条一项)、关键定义、例子或数据、它针对的版本或前提。
-3. **对照**:列出这个子问题的几个比较方面(如"触发条件""默认值""失败时的行为""设计动机"),做对照表,单元格里写简短说法和出处。
-4. **找一致与分歧**:一致点简短列出;每个分歧写清各方说法和可能原因(版本不同、作者简化、视角不同、有一方错了)。有源码资料时,实现层面的分歧以代码为准,写明 `[资料名] path:line`;其余需要权威核对的放进"待核对"。
-5. **写综合文本**:按档案格式补全 `_units/uNN-*.md`,`- 备课:` 改为 `已备课 <今天>`,删掉"## 待备课"节。每节控制在讲解一次能讲完的长度:`studykit sections --source <src> --unit uNN` 输出里每节的 `chars` 建议不超过 3000("各资料怎么说"可以更长,但应按资料分成小节)。
-6. **核对引用**:对每个被引的仓库资料运行 `studykit repo check-refs --source <仓库资料> --file <综合文本> --tagged-only`,有问题改到通过。
-7. **写回**:新术语追加到 `_meta/glossary.md`("首次出现"写单元号);运行 `studykit progress set --source <专题名> --unit uNN --status 已备课`(不动"模式""测验"列);`sessions/<今天>.md` 没有就创建,追加一节(每项一行,`- 键: 值`):
+1. Read the unit stub (question, materials, pending preparation points) and this unit's row in `_meta/materials.md`; read the cited materials' `source.md` and record each one's type, version or publication year, and time sensitivity; for web materials also read their `_meta/articles.md` for author, publication date and source type.
+2. **Read each material**: read at the matrix locations and expand forward and backward as needed to fully understand the material's argument. Extract per material: core claims (one per item), key definitions, examples or data, and the version or premise it targets.
+3. **Compare**: list several comparison aspects for this sub-question (e.g. "trigger conditions", "default values", "behavior on failure", "design motivation"), build a comparison table, and write a brief claim and source in each cell.
+4. **Find agreements and disagreements**: list agreements briefly; for each disagreement, state what each side claims and the likely cause (different versions, author simplification, different perspectives, one side is wrong). When repository material is involved, implementation-level disagreements follow the code—write `[material name] path:line`; other items needing authoritative verification go into "To verify".
+5. **Write the synthesis text**: complete `_units/uNN-*.md` per the profile format, change `- Prep:` to `prepared <today>`, and delete the `## To prepare` section. Keep each section short enough to teach in one session: it is recommended that each section's `chars` in the output of `studykit sections --source <src> --unit uNN` not exceed 3000 ("What each material says" may be longer, but should be split into subsections by material).
+6. **Check citations**: for each cited repository material run `studykit repo check-refs --source <repo material> --file <synthesis text> --tagged-only`, fixing any problems until it passes.
+7. **Write back**: append new terms to `_meta/glossary.md` (for "First seen" write the unit id); run `studykit progress set --source <topic name> --unit uNN --status prepared` (do not touch the "Mode" or "Quiz" column); if `sessions/<today>.md` does not exist, create it, and append a section (one item per line, `- Key: Value`):
    ```
-   ## 备课 uNN
-   - 材料: <资料名 × N>
-   - 对照方面: <N> 个(<方面名,顿号分隔>)
-   - 分歧: <N> 条(<一句话摘要>)
-   - 待核对: <N> 项(<一句话摘要>;没有写"无")
-   - 下次从哪继续: 讲解 uNN
+   ## Prepare uNN
+   - Materials: <material name × N>
+   - Comparison aspects: <N> (<aspect names, comma-separated>)
+   - Disagreements: <N> (<one-sentence summaries>)
+   - To verify: <N> (<one-sentence summaries>; write none if none)
+   - Next: Teach uNN
    ```
 
-## 返回给调用者(不超过 10 行)
-综合文本路径、用到的材料(资料名 + 位置)、对照方面、一致点数、分歧(逐条一句话)、待核对项、`check-refs` 结果、读不到或不相关的材料。
+## Return to caller (max 10 lines)
+Synthesis text path, materials used (material name + location), comparison aspects, number of agreements, disagreements (one sentence each), to-verify items, `check-refs` result, materials that could not be read or were irrelevant.

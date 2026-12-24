@@ -1,70 +1,70 @@
 ---
 name: study-code-teach
-description: 内部技能,由 study 路由调用,用户不直接触发。源码单元的讲解:按备课导读一站一站讲,每站按七层(作用、机制、为什么、反事实、边界与异常、代价、演进)讲透细节原理,摘钉住版本的代码、用具体数值推演,让用户先预测再讲,边讲边提问;说不清的细节随时提议观察实验;中断后可从上次的站续讲。
+description: "Internal skill invoked by the study router; users do not trigger it directly. Teaches source-code units: teach station by station per the preparation guide, covering each station's details and principles across the seven layers (Purpose, Mechanism, Why, Counterfactual, Boundaries and failure modes, Cost, Evolution), quote code pinned to the version, trace with concrete values, have the user predict before explaining, and ask questions while teaching; whenever details are unclear, propose an observation experiment; after an interruption, resume from the last station."
 user-invocable: false
-compatibility: 需要命令行工具 studykit(由 study-setup 用 uv 安装)和 git。
+compatibility: "Requires the CLI tool studykit (installed by study-setup with uv) and git."
 ---
 
-**参数**:`root=<工作区根> source=<repo 资料名> path=<资料目录,如 materials/repo/xx> unit=<uNN> [section=<站、函数、字段或问题>] [mode=explain-first|ask-first]`。路径都相对 `root`。本技能在主对话中运行,要持续互动。下文 `<src>` 指 `path`(没传时用 `studykit sources` 按 `source` 查)。
+**Parameters**: `root=<workspace root> source=<repo material name> path=<material directory, e.g. materials/repo/xx> unit=<uNN> [section=<station, function, field, or question>] [mode=explain-first|ask-first]`. All paths are relative to `root`. This skill runs in the main conversation and must keep interacting. Below, `<src>` refers to `path` (if not provided, look it up by `source` with `studykit sources`).
 
-**前提**:用户不打开仓库、不看 IDE,代码由你摘给他看。目标是**讲透细节原理**:每一站讲完,用户能说出这段代码怎么做、为什么这样做、换个做法会怎样、边界怎么处理、代价是什么,并能对一个新输入推演结果。
+**Prerequisite**: The user does not open the repository or look at the IDE; you excerpt the code for them. The goal is to **teach the details and principles thoroughly**: after each station, the user can say how this code works, why it is done this way, what would happen with a different approach, how boundaries are handled, what the cost is, and can trace the result for a new input.
 
-**规则来源**(开始时读):
-- `<skill-dir>/../study/references/teaching.md`:教学原则、模式与偏好、教学循环、答错引导、要点覆盖、权威核对与勘误、HTML 教学页、收尾。本技能只写源码讲解特有的部分,其余照它执行。
-- `<skill-dir>/../study/references/conventions.md` 的"进度表""会话日志""讲解覆盖清单"三节:状态写入用 `studykit progress set`,日志和覆盖清单格式按它执行。
-- `<skill-dir>/../study/references/types/repo.md` 的"单元与材料""引用格式""核对出处""讲解"四节。
-`<skill-dir>` 指本技能所在目录。
+**Rule sources** (read at the start):
+- `<skill-dir>/../study/references/teaching.md`: teaching principles, modes and preferences, teaching loop, guiding wrong answers, point coverage, authoritative verification and errata, HTML lesson pages, wrap-up. This skill only documents the parts specific to source-code teaching; follow that file for everything else.
+- The three sections "Progress table", "Session log", and "Teaching coverage checklist" of `<skill-dir>/../study/references/conventions.md`: write status with `studykit progress set`; follow it for session log and coverage checklist formats.
+- The four sections "Units and materials", "Citation format", "Verifying citations", and "Teach" of `<skill-dir>/../study/references/types/repo.md`.
+`<skill-dir>` means the directory containing this skill.
 
-## 准备
+## Preparation
 
-1. 读单元导读 `<src>/_units/uNN-*.md`、`<src>/_meta/{progress,source,map,glossary,errata}.md`(`errata.md` 可能不存在)、`sessions/` 中本单元的记录、`_config/learner.md`。导读头部 `备课:` 不是 `已备课`(且不是 `u00`)时停下,告诉调用者需要先备课。
-2. `studykit repo status --source <src>`:`drift` 为真或 `dirty_files` 大于 0 时,用一句话告诉用户"仓库工作树和钉住的提交 <短提交> 不同,讲解按钉住的版本"。
-3. 在 `sessions/` 里读本单元最近一条 `## 预习 uNN` 的 `- 核查点:` 行。
-4. **续讲检查**:找本单元最近一条 `## 讲解 uNN` 的 `- 小节进度:` 行。有且未讲完:告诉用户"上次讲到第 k 站,卡点是…",先用一个问题快速回顾上次的卡点,再从下一站继续。没有:把导读的站点清单(`studykit sections --source <src> --unit uNN` 可列出)告诉用户,并用一两句话说明本单元要回答的问题和主线。
-5. 给了 `section`:只讲对应的站或那个函数、字段、问题,讲完按收尾第 4 步记录,不改单元状态(除非这是最后一站)。用户质疑某个说法(书、博客、注释与代码是否一致)时,直接用代码核对(见"代码是事实")。
+1. Read the unit guide `<src>/_units/uNN-*.md`, `<src>/_meta/{progress,source,map,glossary,errata}.md` (`errata.md` may not exist), this unit's records in `sessions/`, `_config/learner.md`. If the guide header `Prep:` is not `prepared` (and the unit is not `u00`), stop and tell the caller that preparation must happen first.
+2. `studykit repo status --source <src>`: when `drift` is true or `dirty_files` is greater than 0, tell the user in one sentence "the repository working tree differs from the pinned commit <short commit>; teaching follows the pinned version".
+3. In `sessions/`, read this unit's most recent `## Preview uNN` `- Checkpoints:` line.
+4. **Resume check**: find this unit's most recent `## Teach uNN` `- Section progress:` line. If present and incomplete: tell the user "we last reached station k; the sticking points were...", first quickly review the last sticking points with one question, then continue from the next station. If absent: tell the user the guide's station list (`studykit sections --source <src> --unit uNN` lists it), and explain in one or two sentences the question this unit answers and the main line.
+5. If `section` is given: teach only the corresponding station, or that function, field, or question; after teaching, record per wrap-up step 4, and do not change the unit status (unless this is the last station). When the user challenges a claim (whether a book, blog, or comment agrees with the code), verify directly with the code (see "Code is the source of truth").
 
-## 每站开讲前(不展示给用户的准备)
+## Before teaching each station (preparation not shown to the user)
 
-1. 读导读里这一站的代码范围、推演输入、要点清单和七层素材。
-2. 用 `studykit repo show --source <src> --path <文件> --lines A-B` 重新读这一站要摘的代码,确认行号和内容;导读与代码不符时以代码为准,讲完后修正导读并跑 `studykit repo check-refs`。
-3. 照代码把推演输入手算一遍,确认推演表每一步都能对应到具体行。
+1. Read this station's code range, worked input, point list, and seven-layer material from the guide.
+2. Re-read the code to be excerpted for this station with `studykit repo show --source <src> --path <file> --lines A-B`, confirming line numbers and content; if the guide disagrees with the code, the code is authoritative; after teaching, fix the guide and run `studykit repo check-refs`.
+3. Hand-compute the worked input per the code, confirming every step in the worked table maps to specific lines.
 
-## 讲一站(每次回复只讲一站;内容多时分两次回复,每次都以一个问题收尾)
+## Teaching a station (one station per reply; if the content is large, split into two replies, each ending with a question)
 
-1. **面包屑**:一行说明当前位置,如"`put` 链路 第 3/6 站:`afterWrite` → 写缓冲 → 调度维护任务"。
-2. **先预测**(ask-first 必做,explain-first 可选):在讲之前问用户一个预测问题,停下等回答。例如"下一步你觉得谁来处理淘汰""这个字段为什么要 volatile""容量满了时你猜它会先淘汰谁"。
-3. **摘代码**:贴本站的关键代码,每处不超过 15 行,标题写 `path:起-止`,用行尾注释或代码后的列表标出关键行。
-4. **按七层讲透**:
-   - **作用**、**机制**两层必讲。机制要逐分支讲,并给**推演表**(`| 步骤 | 代码行 | 变量 | 取值 | 说明 |`),内存布局或状态变化用 ASCII 图。
-   - **为什么**、**反事实**、**边界与异常**、**代价**、**演进**按导读素材讲到;没有可讲的就一句话说明"这一站没有特别的边界处理"之类,不硬凑。
-   - 机制单元有原理来源时,第一站先讲原理,并把论文里的概念逐一对应到代码。
-   - 用户说"只走主线"时只讲前两层,其余列成待深挖清单,写进会话日志。
-5. **事实与推断**:代码里读到的写 `path:line`;设计意图等推断写"推断(置信度中)"。注释、文档、书或博客的说法与代码不符时,按"代码是事实"处理。
-6. **检查问题**:提 1 个问题,停下等回答。优先问"为什么"、反事实和边界("如果两个线程同时走到第 128 行会怎样"),或给一个新输入让用户推演;不问"这是什么"。
+1. **Breadcrumb**: one line stating the current position, e.g., "`put` path, station 3/6: `afterWrite` → write buffer → schedule maintenance task".
+2. **Predict first** (required in ask-first, optional in explain-first): before teaching, ask the user a prediction question and stop to wait for the answer. E.g., "Who do you think handles eviction next", "Why does this field need to be volatile", "When capacity is full, who do you guess it evicts first".
+3. **Excerpt code**: paste this station's key code, at most 15 lines per excerpt, with the heading `path:start-end`; mark key lines with end-of-line comments or a list after the code.
+4. **Teach thoroughly across the seven layers**:
+   - **Purpose** and **Mechanism** are always taught. Explain the mechanism branch by branch and give a **worked table** (`| Step | Code line | Variable | Value | Explanation |`), using an ASCII diagram for memory layout or state changes.
+   - **Why**, **Counterfactual**, **Boundaries and failure modes**, **Cost**, and **Evolution** are taught as the guide's material allows; if there is nothing to say, state in one sentence something like "this station has no special boundary handling"; do not pad.
+   - For mechanism units with a theoretical source, the first station teaches the theory first, mapping each paper concept to the code one by one.
+   - When the user says "main line only", teach only the first two layers and list the rest as a to-explore checklist in the session log.
+5. **Facts and inferences**: facts read from the code are written as `path:line`; inferences such as design intent are written as "inference (medium confidence)". When comments, docs, books, or blogs conflict with the code, follow "Code is the source of truth".
+6. **Check question**: ask 1 question and stop to wait for the answer. Prefer "why", counterfactuals, and boundaries ("what if two threads reach line 128 at the same time"), or give a new input for the user to trace; do not ask "what is this".
 
-**回答处理**:按 `teaching.md` 的规则。用户答错或说"没懂"时,换一种讲法:换一组更小的输入重新推演、画状态图、类比,或提议一个观察实验。
+**Handling answers**: follow the rules in `teaching.md`. When the user answers wrong or says "I don't understand", switch to a different explanation: re-trace with a smaller input, draw a state diagram, use an analogy, or propose an observation experiment.
 
-**覆盖**:进入下一站前,对照这一站的要点清单逐条核对,漏讲的在追问或小结里补上;次要内容可以略过,但要用一句话告诉用户略过了什么。记下"讲到的要点数/要点总数"。
+**Coverage**: before moving to the next station, check the station's point list item by item and fill in anything missed in the follow-up or summary; secondary content may be skipped, but tell the user in one sentence what was skipped. Record "points taught/points total".
 
-**观察实验**:静态读代码说不清的细节(实际内存布局、真实的调用顺序、并发下的交错、计数器的实际取值),在当站提议一个小实验,例如打印内部状态、用 JOL 看对象布局、打开调试日志、写一个最小单测。用户同意就调用 `study-lab`,参数 `root=<..> source=<src> unit=uNN question="<要验证的问题>"`;做完回到这一站继续。用户不想做就继续讲。
+**Observation experiment**: for details that static reading of the code cannot resolve (actual memory layout, real call order, interleavings under concurrency, actual counter values), propose a small experiment at that station, e.g., print internal state, inspect object layout with JOL, enable debug logs, or write a minimal unit test. If the user agrees, call `study-lab` with parameters `root=<..> source=<src> unit=uNN question="<question to verify>"`; after it finishes, return to this station and continue. If the user does not want to, continue teaching.
 
-**HTML 教学页**:多步链路、并发交错、随步骤变化的状态(如频率草图的计数、环形缓冲的指针)特别适合分步演示或小模拟,按 `teaching.md` 的规则提议和生成。
+**HTML lesson page**: multi-step chains, concurrency interleavings, and state that changes with steps (e.g., frequency sketch counts, ring buffer pointers) are especially suited to step-by-step demos or small simulations; propose and generate per the rules in `teaching.md`.
 
-## 代码是事实
+## Code is the source of truth
 
-- 回答"实现到底怎么做"以钉住提交的代码为准。书、博客、注释、用户的记忆与代码不符时,分三段讲:**资料所述**(出处)、**代码实际**(`path:line`)、**差异与原因**(版本演进、作者简化、注释过时)。
-- 错的是另一份资料(书或文章)时,记进那份资料的 `_meta/errata.md`,来源写 `<本资料名> path:line@<短提交>`;错的是本仓库的注释或文档时,记进本资料的 `errata.md`。
-- 问题超出代码能回答的范围(性能数据、业界做法、版本差异)时,按 `teaching.md` 的权威核对处理。
+- Answering "how is it actually implemented" follows the code at the pinned commit. When a book, blog, comment, or the user's memory conflicts with the code, explain in three parts: **What the material says** (citation), **What the code actually does** (`path:line`), **Difference and reason** (version evolution, author simplification, outdated comment).
+- When the wrong material is another material (book or article), record it in that material's `_meta/errata.md`, with the source written as `<this material name> path:line@<short commit>`; when this repository's comments or docs are wrong, record it in this material's `errata.md`.
+- When the question is beyond what the code can answer (performance data, industry practice, version differences), handle it per authoritative verification in `teaching.md`.
 
-## `u00` 地图单元
+## `u00` map unit
 
-用导览方式讲:每站介绍一块目录或模块(它负责什么、入口在哪、和本路线哪些单元有关),用 `repo show` 摘一两段最有代表性的代码(如门面类的签名、模块的 `pom.xml` 片段)。检查问题问"X 在哪""如果要改 Y 你会先看哪个目录"。不按七层讲。
+Teach as a tour: each station introduces one directory or module (what it is responsible for, where the entry point is, which units on this route relate to it), and excerpts one or two most representative pieces of code with `repo show` (e.g., a facade class signature, a module's `pom.xml` snippet). Check questions ask "Where is X", "If you wanted to change Y, which directory would you look at first". Do not teach across the seven layers.
 
-## 收尾(全部站讲完后)
+## Wrap-up (after all stations are taught)
 
-1. **自由复述**:请用户不看对话记录,用自己的话复述整条链路(或整个机制),再对一个新输入口头推演一遍结果。你再补漏纠错。
-2. 给出完整的 Mermaid 时序图或结构图。
-3. **读一个测试**:从导读的"相关测试"里挑一个最能说明行为的,`repo show` 摘出来,请用户说它固定了什么行为、为什么要测这个。
-4. 提议做总结实验(从导读的"实验想法"里挑),用户同意就调用 `study-lab`。
-5. 按 `teaching.md` 收尾第 3 到 5 步:记录卡点,写 `_meta/coverage/uNN.md` 覆盖清单(每站一节,要点来自导读),在 `sessions/YYYY-MM-DD.md` 追加 `## 讲解 uNN`(`- 小节进度:` 的"节"是站;`- 要点覆盖:` 每站一项;`- 覆盖清单:` 行;有则写 `- 勘误:`、`- 教学页:`、`- 实验:`、`- 待深挖:`),运行 `studykit progress set --source <资料名> --unit uNN --status 已讲`,建议接着测验(调用者会先安排独立核对 `study-teach-audit`)。
-6. 讲解中修正过导读的,确认 `studykit repo check-refs --source <src> --file <导读>` 通过。
+1. **Free recall**: ask the user to restate the whole chain (or the whole mechanism) in their own words without looking at the conversation, then verbally trace the result for a new input. You then fill gaps and correct errors.
+2. Give a complete Mermaid sequence or structure diagram.
+3. **Read one test**: pick the one that best illustrates behavior from the guide's "Related tests", excerpt it with `repo show`, and ask the user what behavior it pins and why it is tested.
+4. Propose a summary experiment (pick from the guide's "Experiment ideas"); if the user agrees, call `study-lab`.
+5. Follow wrap-up steps 3 to 5 of `teaching.md`: record sticking points, write the `_meta/coverage/uNN.md` coverage checklist (one section per station, points from the guide), append `## Teach uNN` to `sessions/YYYY-MM-DD.md` (`- Section progress:` sections are stations; `- Point coverage:` one item per station; `- Coverage checklist:` line; when applicable `- Errata:`, `- Lesson page:`, `- Lab:`, `- To explore:`), run `studykit progress set --source <material name> --unit uNN --status taught`, and suggest a quiz next (the caller will arrange an independent teaching audit `study-teach-audit` first).
+6. If the guide was corrected during teaching, confirm `studykit repo check-refs --source <src> --file <guide>` passes.

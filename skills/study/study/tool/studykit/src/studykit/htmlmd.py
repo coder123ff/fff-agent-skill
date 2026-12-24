@@ -1,9 +1,9 @@
-"""EPUB 正文的 HTML → 分块 Markdown。预处理用 BeautifulSoup,转换用 markdownify。
+"""Convert EPUB body HTML to block Markdown. Preprocessing uses BeautifulSoup, conversion uses markdownify.
 
-  - h1–h6 写成 ##–######(# 留给章标题);<pre> 写成 ``` 代码块,换行和缩进不动,弯引号还原成直引号;
-  - 图片写成 `<!-- img: 包内路径 -->`,有 alt 时后跟 `[图:alt]`,供 `studykit figures` 定位原图;
-  - epub:type="pagebreak" / role="doc-pagebreak" 写成 `<!-- p.N -->` 页码标记;hidden、aria-hidden 的元素去掉;
-  - 块之间空一行,不转义 * 和 _(代码标识符里很常见)。
+  - h1–h6 are written as ##–###### (# is reserved for chapter titles); <pre> becomes a ``` code block with line breaks and indentation preserved, and curly quotes are normalized to straight quotes;
+  - images are written as `<!-- img: package path -->`, followed by a bracketed alt marker when alt text exists, so `studykit figures` can locate the original image;
+  - epub:type="pagebreak" / role="doc-pagebreak" become `<!-- p.N -->` page markers; hidden and aria-hidden elements are removed;
+  - blocks are separated by a blank line; * and _ are not escaped (common in code identifiers).
 """
 from __future__ import annotations
 
@@ -29,9 +29,9 @@ class _EpubConverter(MarkdownConverter):
             return ""
         path = posixpath.normpath(posixpath.join(self.doc_dir, src.split("#")[0]))
         alt = re.sub(r"\s+", " ", el.get("alt") or "").strip()
-        return f" <!-- img: {path} -->" + (f" [图:{alt}]" if alt else "") + " "
+        return f" <!-- img: {path} -->" + (f" [image: {alt}]" if alt else "") + " "
 
-    convert_image = convert_img  # SVG 里的 <image xlink:href>
+    convert_image = convert_img  # <image xlink:href> inside SVG
 
     def convert_hN(self, n, el, text, parent_tags):
         return super().convert_hN(min(n + 1, 6), el, text, parent_tags)

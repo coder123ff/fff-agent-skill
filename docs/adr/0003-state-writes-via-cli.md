@@ -1,14 +1,14 @@
-# 学习状态只经命令行工具写入
+# Learning state is written only through the CLI
 
-单元的**状态**(`progress.md` 里的状态、模式、测验列)只能用 `studykit progress set` 修改,技能不手改表格。迁移规则(前进一步、回退重做、任何状态可跳过、跳过只能先恢复)写在 `progress.py` 里,迁移被拒时要求按提示走正确环节,`--force` 只用于修历史脏数据并在日志说明。
+A unit's **status** (the status, mode and quiz columns in `progress.md`) may only be changed with `studykit progress set`; skills never edit the table by hand. Transition rules (advance one step, roll back to redo, skip from any status, restore before studying a skipped unit) live in `progress.py`. When a transition is rejected, follow the prompt to go through the right step; `--force` is only for fixing bad historical data and must be noted in the log.
 
 ## Considered Options
 
-- 让各技能按文档规则直接改 Markdown 表格:十几个技能各自实现同一套规则,漂移只能靠阅读发现,模型也容易跳步。否决。
-- 把状态存成结构化文件(JSON):机器好读,但学习者无法直接查看和手改历史。否决;保留 Markdown 表格作为可读视图,写入集中到一处。
+- Let every skill edit the Markdown table directly according to documented rules: a dozen skills would each implement the same rules, drift could only be found by reading, and models easily skip steps; rejected.
+- Store state in a structured file (JSON): easier for machines to read, but learners cannot easily inspect or hand-edit history; rejected. Keep the Markdown table as a readable view and centralize writes in one place.
 
 ## Consequences
 
-- 状态规则只在代码里实现一次,`conventions.md` 只描述,测试比对状态链是否一致。
-- 导入技能建初始表和追加新单元行时仍直接写文件(新行只能是未开始或跳过),这是唯一例外。
-- 想新增状态必须改代码、文档和测试三处。
+- State rules are implemented once in code; `conventions.md` only describes them, and tests compare the status chain for consistency.
+- Import skills still write the initial table and append rows for new units directly (new rows may only be `not-started` or `skipped`); this is the only exception.
+- Adding a new status requires changing code, docs and tests in three places.

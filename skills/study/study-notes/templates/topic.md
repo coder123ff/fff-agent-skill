@@ -1,29 +1,29 @@
-# uNN 子问题
-- 专题:<专题标题>
-- 材料:<资料名 + 位置,逗号分隔>
-- 日期:YYYY-MM-DD
+# uNN <sub-question>
+- Topic: <topic title>
+- Materials: <material name + location, comma separated>
+- Date: YYYY-MM-DD
 
-## 问题
-- 这个子问题要回答什么
+## Question
+- What this sub-question answers
 
-## 对照
-| 方面 | <资料A> | <资料B> | <资料C> |
+## Comparison
+| Aspect | <material A> | <material B> | <material C> |
 |---|---|---|---|
 
-## 一致与分歧
-- 一致点
-- 分歧点:各方说法、原因、结论(以权威或代码为准的写明依据;有争议的不选边)
+## Agreement and disagreement
+- Agreements
+- Disagreements: each side's claim, cause, and conclusion (state the basis when following authority or code; do not take sides on contested points)
 
-## 结论
-- 综合结论,每条带依据
+## Conclusion
+- Synthesis conclusion, each with its basis
 
-## 未决问题
-- 还没核对或资料之间无法判定的点
+## Open questions
+- Points not yet verified or that the materials cannot settle
 
-## 总结
-### 一句话总结
-> [待用户填写]
-### 我的理解
-> [待用户填写]
-### 易错点(来自测验)
+## Summary
+### One-sentence summary
+> [To be filled in by the learner]
+### My understanding
+> [To be filled in by the learner]
+### Common mistakes (from quiz)
 - ...

@@ -1,8 +1,9 @@
-"""各子命令共用的小工具:输出编码、JSON、临时目录与缓存、工作区与资料定位。
+"""Shared helpers for all subcommands: output encoding, JSON, temp dirs/cache, workspace and material lookup.
 
-资料(material)= `materials/<类型>/<资料名>/`,含 `_meta/source.md`,里面有一行 `- type: book|repo|web|topic`。
-旧布局(工作区根的直接子目录)仍兼容,`studykit sources` 会提示迁移。资料名在工作区内唯一。
-单元 = 学习的最小粒度,book 用 chNN,其他类型用 uNN。
+A material is `materials/<type>/<material-name>/` with `_meta/source.md`, which has a line `- type: book|repo|web|topic`.
+The legacy layout (direct child directories of the workspace root) is still supported; `studykit sources` reports it
+and suggests migration. Material names are unique within a workspace.
+A unit is the smallest learning chunk: book uses chNN, other types use uNN.
 """
 from __future__ import annotations
 
@@ -13,27 +14,29 @@ import tempfile
 import time
 from pathlib import Path
 
-CACHE_MAX_AGE = 2 * 24 * 3600  # 秒;缓存和渲染图超过这个时间自动清理
+CACHE_MAX_AGE = 2 * 24 * 3600  # seconds; cache files and rendered images older than this are cleaned up
 TYPES = ("book", "repo", "web", "topic")
 UNIT = re.compile(r"^(?:ch|u)\d{2}$")
 UNIT_FILE = re.compile(r"^((?:ch|u)\d{2})-[a-z0-9]+(?:-[a-z0-9]+)*\.md$")
 META_LINE = re.compile(r"^- ([^\s:]+):[ \t]*(.*?)\s*$")
-# 单元材料所在目录:book、web 是原文快照(_text),repo、topic 是备课生成的导读或综合文本(_units)
+# Directory holding unit materials: book and web store source snapshots (_text); repo and topic store generated guides
+# or synthesis texts (_units).
 UNIT_DIRS = {"book": "_text", "web": "_text", "repo": "_units", "topic": "_units"}
 _atexit_registered = False
 
 
 def setup_stdio() -> None:
-    # Windows 控制台默认 GBK 且换行为 \r\n;统一为 UTF-8 + \n,调用方无需再处理编码和回车
+    # Windows consoles default to GBK and \\r\\n line endings; normalize to UTF-8 + \\n so callers do not need to care.
     for s in (sys.stdout, sys.stderr):
-        if hasattr(s, "reconfigure"):  # 自检时 stdout 被换成 StringIO
+        if hasattr(s, "reconfigure"):  # during selftest stdout is replaced with StringIO
             s.reconfigure(encoding="utf-8", newline="\n")
     global _atexit_registered
     if _atexit_registered:
         return
     _atexit_registered = True
-    # 输出接到 `| head` 之类提前关闭的管道时,解释器退出阶段会报 "Exception ignored ... OSError"。
-    # atexit 在解释器刷新 stdout 之前运行:先自己刷新,只有刷新失败(管道已关)才把 stdout 指向空设备。
+    # When output is piped to something like `| head`, the pipe closes early and the interpreter complains at exit
+    # with "Exception ignored ... OSError". atexit runs before stdout is flushed by the interpreter: flush first,
+    # and only if flushing fails (pipe closed) point stdout at the null device.
     def _flush_or_silence():
         import os
 
@@ -52,7 +55,7 @@ def setup_stdio() -> None:
 
 
 def _pipe_closed() -> None:
-    """把 stdout 指向空设备,免得退出时解释器再报一次写入错误。"""
+    """Point stdout at the null device so the interpreter does not report another write error at exit."""
     import os
 
     try:
@@ -67,7 +70,7 @@ def emit(obj, indent: int | None = 1) -> None:
 
 
 def write(text: str) -> None:
-    """写一行到 stdout。管道被对方关闭(Windows 上表现为 OSError)时安静结束,退出码 0。"""
+    """Write one line to stdout. If the pipe was closed (OSError on Windows), exit quietly with code 0."""
     try:
         sys.stdout.write(text)
     except OSError:
@@ -76,7 +79,7 @@ def write(text: str) -> None:
 
 
 def tool_dir(name: str) -> Path:
-    """系统临时目录下 studykit 专用的子目录(cache / render),顺带清掉过期文件。"""
+    """A studykit-specific subdirectory of the system temp dir (cache / render), removing expired files."""
     d = Path(tempfile.gettempdir()) / "studykit" / name
     d.mkdir(parents=True, exist_ok=True)
     now = time.time()
@@ -90,10 +93,12 @@ def tool_dir(name: str) -> Path:
 
 
 def find_root(given: str | None) -> Path:
-    """工作区根:当前目录及各级父目录中第一个含 `_config/` 的;否则当前目录唯一一个含 `_config/`
-    的直接子目录(如工程里的 study/);都没有则用当前目录。
+    """Workspace root: first directory containing `_config/` among the current directory and its parents; otherwise
+    the single direct child directory of the current directory containing `_config/` (e.g. `study/` inside a project);
+    if none exists, use the current directory.
 
-    不用 .claude/、AGENTS.md 之类做标记:技能可能装在用户级目录,资料目录里也可能有自己的 AGENTS.md。
+    Do not use markers like .claude/ or AGENTS.md: skills may be installed at user level, and material directories may
+    have their own AGENTS.md.
     """
     if given:
         return Path(given).resolve()
@@ -105,7 +110,7 @@ def find_root(given: str | None) -> Path:
     if len(subs) == 1:
         return subs[0]
     if len(subs) > 1:
-        sys.exit(f"当前目录下有多个工作区 {[d.name for d in subs]},请用 --root 指定")
+        sys.exit(f"multiple workspaces in the current directory {[d.name for d in subs]}; specify one with --root")
     return here
 
 
@@ -114,7 +119,8 @@ def is_source(d: Path) -> bool:
 
 
 def sources(root: Path):
-    """全部资料:新布局 materials/<类型>/<资料名> 优先,旧布局(根的直接子目录)兼容。同名只返回一个。"""
+    """All materials: new layout materials/<type>/<name> first, legacy layout (direct children of root) for
+    compatibility. Only the first directory with a given name is returned."""
     seen = set()
     mroot = root / "materials"
     if mroot.is_dir():
@@ -131,7 +137,7 @@ def sources(root: Path):
 
 
 def source_lookup(root: Path, name: str) -> list[Path]:
-    """按资料名找目录(含重名的),供 --source 解析。"""
+    """Find directories by material name (including duplicates) for --source resolution."""
     hits = []
     mroot = root / "materials"
     if mroot.is_dir():
@@ -147,7 +153,8 @@ def source_lookup(root: Path, name: str) -> list[Path]:
 
 
 def layout_problems(root: Path) -> list[str]:
-    """布局检查:类型目录名、目录与 source.md 的 type 一致性、旧布局残留、资料重名。"""
+    """Layout checks: type directory names, agreement between directory and source.md type, legacy layout leftovers,
+    duplicate material names."""
     problems, seen = [], {}
     mroot = root / "materials"
     if mroot.is_dir():
@@ -155,24 +162,28 @@ def layout_problems(root: Path) -> list[str]:
             if not tdir.is_dir() or tdir.name.startswith(("_", ".")):
                 continue
             if tdir.name not in TYPES:
-                problems.append(f"materials/{tdir.name}: 类型目录名应为 {'/'.join(TYPES)}")
+                problems.append(f"materials/{tdir.name}: type directory must be one of {'/'.join(TYPES)}")
             for d in sorted(tdir.iterdir()):
                 if is_source(d):
                     t = read_meta(d).get("type", "")
                     if t != tdir.name:
-                        problems.append(f"materials/{tdir.name}/{d.name}: source.md 的 type 是 {t!r},与类型目录不一致")
+                        problems.append(f"materials/{tdir.name}/{d.name}: source.md type is {t!r}, "
+                                        f"which does not match the type directory")
     for d in sources(root):
         rel = d.relative_to(root).as_posix()
         if "/" not in rel:
-            problems.append(f"{d.name}: 资料还在工作区根目录(旧布局),建议迁到 materials/{read_meta(d).get('type', '<类型>')}/{d.name}")
+            problems.append(f"{d.name}: material is still at the workspace root (legacy layout); move it to "
+                            f"materials/{read_meta(d).get('type', '<type>')}/{d.name}")
         if d.name in seen:
-            problems.append(f"资料名 {d.name} 重复:{seen[d.name]} 和 {rel};资料名必须唯一")
+            problems.append(f"material name {d.name} is duplicated: {seen[d.name]} and {rel}; "
+                            f"material names must be unique")
         seen[d.name] = rel
     return problems
 
 
 def contract_problems(root: Path) -> list[str]:
-    """工作区记录的契约版本(_config/contract.md 的 `- contract: N`)与工具不一致时的提示。没有该文件按版本 1 处理。"""
+    """Problems when the workspace contract version (`- contract: N` in `_config/contract.md`) does not match the tool.
+    A missing file is treated as version 1."""
     from . import CONTRACT_VERSION
 
     f = root / "_config" / "contract.md"
@@ -183,14 +194,17 @@ def contract_problems(root: Path) -> list[str]:
     if have == CONTRACT_VERSION:
         return []
     if have == 0:
-        return ["_config/contract.md 里没有 `- contract: N` 一行,无法判断工作区契约版本"]
+        return ["_config/contract.md has no `- contract: N` line; cannot determine the workspace contract version"]
     if have < CONTRACT_VERSION:
-        return [f"工作区契约版本 {have} 低于 studykit 的 {CONTRACT_VERSION}:先按 conventions.md 迁移工作区,再继续"]
-    return [f"工作区契约版本 {have} 高于 studykit 的 {CONTRACT_VERSION}:先升级 studykit(study-setup action=tool)"]
+        return [f"workspace contract version {have} is older than studykit's {CONTRACT_VERSION}: migrate the workspace "
+                f"as described in conventions.md, then continue"]
+    return [f"workspace contract version {have} is newer than studykit's {CONTRACT_VERSION}: upgrade studykit "
+            f"(study-setup action=tool)"]
 
 
 def workspace_file(root: Path, given: str) -> Path:
-    """工作区内文件的相对路径解析:先按工作区根;首段是资料名时(如 <资料>/cards/ch01.md)映射到资料目录。"""
+    """Resolve a workspace-relative path: try the workspace root first; if the first segment is a material name
+    (e.g. <material>/cards/ch01.md), map it to the material directory."""
     p = root / given
     if p.is_file():
         return p.resolve()
@@ -205,7 +219,7 @@ def workspace_file(root: Path, given: str) -> Path:
 
 
 def read_meta(src: Path) -> dict:
-    """读 `_meta/source.md` 里的 `- 键: 值` 行(同名键取第一次出现的),另加 `title`(第一个 # 标题)。"""
+    """Read the `- key: value` lines of `_meta/source.md` (first occurrence wins), plus `title` (first # heading)."""
     meta: dict[str, str] = {}
     f = src / "_meta" / "source.md"
     if not f.is_file():
@@ -223,15 +237,16 @@ def read_meta(src: Path) -> dict:
 
 def source_type(src: Path) -> str:
     if not (src / "_meta" / "source.md").is_file():
-        sys.exit(f"{src.name}/_meta/source.md 不存在:资料还没导入(或导入时还没写 source.md)")
+        sys.exit(f"{src.name}/_meta/source.md does not exist: the material has not been imported (or source.md was not "
+                 f"written during import)")
     t = read_meta(src).get("type", "")
     if t not in TYPES:
-        sys.exit(f"{src.name}/_meta/source.md 缺少合法的 `- type:` 行(取值 {'/'.join(TYPES)}),实际 {t!r}")
+        sys.exit(f"{src.name}/_meta/source.md is missing a valid `- type:` line (one of {'/'.join(TYPES)}), got {t!r}")
     return t
 
 
 def source_dir(given: str, root: str | None = None) -> Path:
-    """--source 可以是资料文件夹路径,也可以是工作区里的资料名(按名字在全部资料里找,要求唯一)。"""
+    """--source may be a material folder path or a material name inside the workspace (unique match required)."""
     p = Path(given)
     if not p.is_absolute() and not p.exists():
         rt = find_root(root)
@@ -241,11 +256,12 @@ def source_dir(given: str, root: str | None = None) -> Path:
             if len(hits) == 1:
                 p = hits[0]
             elif len(hits) > 1:
-                sys.exit(f"资料名 {given} 重复:{[d.relative_to(rt).as_posix() for d in hits]},请用路径指定")
+                sys.exit(f"material name {given} is duplicated: {[d.relative_to(rt).as_posix() for d in hits]}; "
+                         f"specify a path instead")
     p = p.resolve()
     if not p.is_dir():
-        hint = "" if root else ";资料在别的工作区时加 --root <工作区根>"
-        sys.exit(f"找不到资料文件夹: {given}{hint}")
+        hint = "" if root else "; if the material is in another workspace, pass --root <workspace root>"
+        sys.exit(f"material folder not found: {given}{hint}")
     return p
 
 
@@ -255,8 +271,9 @@ def unit_dir(src: Path) -> Path:
 
 def unit_file(src: Path, unit: str) -> Path:
     if not UNIT.match(unit):
-        sys.exit(f"单元编号应形如 ch03 或 u03,实际 {unit!r}")
+        sys.exit(f"unit id must look like ch03 or u03, got {unit!r}")
     files = sorted(unit_dir(src).glob(f"{unit}-*.md"))
     if len(files) != 1:
-        sys.exit(f"{src.name}/{unit_dir(src).name} 下找不到唯一的 {unit}-*.md(实际 {[f.name for f in files]})")
+        sys.exit(f"no unique {unit}-*.md under {src.name}/{unit_dir(src).name} "
+                 f"(found {[f.name for f in files]})")
     return files[0]

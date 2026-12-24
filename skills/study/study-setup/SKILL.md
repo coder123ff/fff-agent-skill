@@ -1,73 +1,73 @@
 ---
 name: study-setup
-description: 内部技能,由 study 在找不到工作区(_config/)或 studykit 缺失/过旧时调用,用户不直接触发。确定学习工作区的位置,建立学习偏好配置和学习者画像,在项目指令文件中登记入口,并用 uv 安装或升级命令行工具 studykit。
+description: "Internal skill invoked by study when no workspace (`_config/`) is found or studykit is missing/outdated; users do not trigger it directly. Determines the location of the learning workspace, creates the learning preferences configuration and learner profile, registers the entry point in the project instruction file, and installs or upgrades the command-line tool studykit with uv."
 user-invocable: false
 ---
 
-**参数**:调用者传入的参数(Claude Code 里在 `$ARGUMENTS`;其他环境里是调用者给你的 `key=value` 文本),可为空;可选 `root=<工作区根>`(重新设置时传入)、`action=tool`(只安装或升级 studykit,直接做第 6 节,做完交回 `study`)。
+**Parameters**: parameters passed by the caller (in Claude Code via `$ARGUMENTS`; in other environments the `key=value` text the caller gives you); may be empty. Optional `root=<workspace root>` (passed when reconfiguring), `action=tool` (only install or upgrade studykit; go straight to section 6, then hand control back to `study`).
 
-本技能在主对话中运行,要与用户互动。流程:探查 → 汇报并提问 → 给草稿让用户改 → 才写入 → 安装 studykit。目标是尽快让用户开始学:能用默认值的都用默认值。
+This skill runs in the main conversation and interacts with the user. Flow: explore → report and ask → show drafts for user edits → only then write → install studykit. The goal is to get the user learning as quickly as possible: use defaults wherever defaults work.
 
-模板在 `<skill-dir>/templates/`:`learner.md`、`preferences.md`、`contract.md`。`<skill-dir>` 指本技能所在目录(加载本 SKILL.md 的位置),不是当前工作目录。
+Templates are in `<skill-dir>/templates/`: `learner.md`, `preferences.md`, `contract.md`. `<skill-dir>` refers to this skill's directory (where this SKILL.md is loaded), not the current working directory.
 
-## 1. 探查
-- **工程根**:当前目录(agent 启动的目录)。看它是不是一个代码工程(有 `.git/`、`package.json`、`pom.xml`、`pyproject.toml`、`src/` 等)。
-- **已有资料**:用 `studykit sources`(已安装时)或手工查看 `materials/<类型>/` 和当前目录的直接子目录里的 `.pdf`/`.epub` 与含 `_meta/source.md` 的目录。发现旧布局(资料在根目录)时按约定「资料与类型」一节建议迁移。
-- **已有工作区**:传了 `root`,或当前目录/父目录/直接子目录有 `_config/`。有则是重新设置:先读现有内容,只改用户要改的,不覆盖其他内容。
-- **项目指令文件**:工程根的 `AGENTS.md`、`CLAUDE.md`、`GEMINI.md`,其中有没有 `## 学习` 块。
-- **源码库线索**:项目指令文件或用户话里提到的本机源码目录(可作为 `repo_library` 的推荐值)。
+## 1. Explore
+- **Project root**: the current directory (the directory the agent started in). Check whether it is a code project (has `.git/`, `package.json`, `pom.xml`, `pyproject.toml`, `src/`, etc.).
+- **Existing materials**: use `studykit sources` (when installed) or manually check `materials/<type>/` and `.pdf`/`.epub` files and directories containing `_meta/source.md` in the direct subdirectories of the current directory. If a legacy layout is found (materials at the root), suggest migration according to the "Materials and types" section of the conventions.
+- **Existing workspace**: `root` was passed, or `_config/` exists in the current directory, a parent directory, or a direct subdirectory. If so, this is reconfiguration: read the existing content first, change only what the user wants to change, and do not overwrite other content.
+- **Project instruction file**: `AGENTS.md`, `CLAUDE.md`, `GEMINI.md` at the project root, and whether any of them contains a `## Study` block.
+- **Source library clue**: local source code directories mentioned in the project instruction file or the user's message (can be suggested as `repo_library`).
 
-## 2. 汇报并提问
-先一两句话说明发现了什么,然后一条消息问完下面几项。每项先给推荐答案,用户回"都按推荐"即可:
+## 2. Report and ask
+First explain in one or two sentences what you found, then ask all of the following in a single message. Give the recommended answer first for each item so the user can reply "all recommended":
 
-1. **工作区位置**:推荐规则——当前目录已经有资料,或者不是代码工程,推荐当前目录;是代码工程且没有资料,推荐 `./study/`(避免和工程文件混在一起)。
-2. **默认语言**:推荐"中文"(术语保留原文)。
-3. **互动节奏**:推荐 `balanced`(按单元熟悉度自适应)。可选 `interactive`(多提问)、`lecture-first`(先讲透再问)。
-4. **每天大致可用学习时间**:推荐 30 分钟。
-5. **背景**(可跳过,以后再补):专业领域和经验,一两句话,写进 `learner.md`,方便讲解选例子。
-6. **源码库目录**(可跳过):本机存放源码仓库的目录,以后说"学 X 源码"会先在这里找;探查到线索时给出推荐值。
-7. **是否在项目指令文件里登记入口**:推荐登记(见第 4 步)。
-8. **是否安装命令行工具 studykit**:推荐安装(见第 6 节)。导入书和网页、读源码、看原书图表、复习调度都要用它;它装在 uv 管理的独立环境里,不影响系统 Python。
+1. **Workspace location**: recommendation rule—if the current directory already has materials, or is not a code project, recommend the current directory; if it is a code project with no materials, recommend `./study/` (to avoid mixing with project files).
+2. **Default language**: recommend `language: en` (keep technical terms as written).
+3. **Interaction rhythm**: recommend `balanced` (adapts to unit familiarity). Options: `interactive` (more questions), `lecture-first` (explain thoroughly before asking).
+4. **Roughly how much time available for learning each day**: recommend 30 minutes.
+5. **Background** (may skip, fill in later): field and experience in one or two sentences, written into `learner.md` to help teaching choose examples.
+6. **Source library directory** (may skip): the local directory that stores source code repositories; later "learn X source code" will look here first. Provide a recommended value if you found a clue during exploration.
+7. **Whether to register the entry point in the project instruction file**: recommend registering (see step 4).
+8. **Whether to install the command-line tool studykit**: recommend installing (see section 6). It is needed to import books and web pages, read source code, view original book figures, and schedule reviews; it installs in a standalone uv-managed environment and does not affect system Python.
 
-测验、卡片、复习的参数直接用默认值(测验上限 10 题,实际按内容出题不凑数;通过线 80%;每单元卡片参考上限 10 到 25 张;每次复习 20 张),只在汇报里一句话提到,用户想改再改。用户已经在对话里说过的信息不要再问。
+Quiz, card, and review parameters use defaults directly (quiz limit 10 questions, actual questions depend on content and are not padded; pass line 80%; reference card limit per unit 10 to 25; 20 cards per review session); just mention them in one sentence in the report, and change them if the user wants. Do not ask again about information the user already provided in the conversation.
 
-## 3. 确认
-把将要写入的 `_config/learner.md`、`_config/preferences.md` 内容,以及指令文件要追加的块,给用户看,让他们改。
+## 3. Confirm
+Show the user the contents of `_config/learner.md`, `_config/preferences.md`, and the block to append to the instruction file, and let them revise.
 
-## 4. 写入
-- 在工作区根建 `_config/`,以模板为起点写 `learner.md` 和 `preferences.md`,并把 `contract.md` 原样拷入(记录工作区契约版本,不给用户看,不改)。偏好格式是 `- 键: 值` 列表,键名见模板,不要增减键名。用户跳过背景时,`learner.md` 保留模板占位;跳过源码库时 `repo_library:` 留空。
-- **登记入口**(用户同意时)。目的是让不会自动匹配技能的 agent 也知道该用 `study`,并知道工作区在哪。块内容:
+## 4. Write
+- Create `_config/` in the workspace root, write `learner.md` and `preferences.md` starting from the templates, and copy `contract.md` verbatim (records the workspace contract version; do not show it to the user, do not edit it). Preference format is a `- key: value` list; use the key names in the template and do not add or remove keys. If the user skips background, keep the template placeholder in `learner.md`; if the user skips the source library, leave `repo_library:` empty.
+- **Register the entry point** (when the user agrees). The goal is to let agents that do not auto-match skills know to use `study` and know where the workspace is. Block content:
 
 ```markdown
-## 学习
+## Study
 
-- 学习相关请求(读书、学源码、读文章、专题;讲解、测验、复习、笔记、卡片、导入新资料、进度)一律使用 `study` 技能,它调度其余 `study-*` 内部技能。
-- 学习工作区:`<工作区相对工程根的路径,如 . 或 study/>`;偏好见其中 `_config/preferences.md`,学习者画像见 `_config/learner.md`。
-- 原始材料(原书、网页快照、被学习的仓库)只读;未经确认不覆盖已有笔记和卡片。
+- Learning-related requests (books, source code, articles, topics; teaching, quizzes, review, notes, cards, importing new material, progress) always use the `study` skill, which dispatches the other `study-*` internal skills.
+- Learning workspace: `<path of workspace relative to project root, e.g. . or study/>`; preferences are in its `_config/preferences.md`, and the learner profile is in `_config/learner.md`.
+- Original materials (original books, web snapshots, repositories being studied) are read-only; never overwrite existing notes and cards without confirmation.
 ```
 
-- **写进哪个指令文件**(只写工程根,不新建多余文件):
-  - 已有块:原地更新,不动周围内容。
-  - 已有 `AGENTS.md`:写进它(Codex、Gemini 等读它)。另有 `CLAUDE.md` 且其中没有 `@AGENTS.md` 时,问用户是否在 `CLAUDE.md` 加一行 `@AGENTS.md`,让 Claude Code 也读到。
-  - 只有 `CLAUDE.md` 或只有 `GEMINI.md`:写进它。
-  - 都没有:问用户用哪些 agent。只用 Claude Code → 创建 `CLAUDE.md`;其他或混用 → 创建 `AGENTS.md`,混用时再创建只含 `@AGENTS.md` 一行的 `CLAUDE.md`。创建前征得同意。
-- 工作区不是工程根时,不在工作区里另建指令文件。
+- **Which instruction file to write to** (only at the project root; do not create extra files):
+  - Existing block: update in place, do not touch surrounding content.
+  - Existing `AGENTS.md`: write into it (Codex, Gemini, etc. read it). If there is also a `CLAUDE.md` and it does not contain `@AGENTS.md`, ask the user whether to add a line `@AGENTS.md` to `CLAUDE.md` so Claude Code reads it too.
+  - Only `CLAUDE.md` or only `GEMINI.md`: write into it.
+  - None of them: ask which agents the user uses. Claude Code only → create `CLAUDE.md`; others or mixed → create `AGENTS.md`, and for mixed use also create a `CLAUDE.md` containing only the single line `@AGENTS.md`. Get consent before creating.
+- If the workspace is not the project root, do not create an additional instruction file inside the workspace.
 
-## 5. 收尾
-先做第 6 节(用户在第 2 步同意安装时)。然后告诉用户设置已完成,工作区在哪,可以直接编辑 `_config/*.md` 调整偏好;怎么开始:把书(`.pdf`/`.epub`)放进 `materials/book/<书名>/`、给一个仓库路径或"学 X 源码"、给一篇文章的链接,或说"围绕 X 做个专题"。然后把控制权交回 `study`,并把工作区根的绝对路径告诉它,继续用户原来的请求。
+## 5. Wrap up
+Do section 6 first (if the user agreed to install in step 2). Then tell the user setup is complete, where the workspace is, and that they can edit `_config/*.md` directly to adjust preferences; how to start: put a book (`.pdf`/`.epub`) into `materials/book/<book-name>/`, give a repository path or say "learn X source code", give an article link, or say "make a topic around X". Then hand control back to `study`, giving it the absolute path of the workspace root, to continue the user's original request.
 
-## 6. 安装或升级 studykit
+## 6. Install or upgrade studykit
 
-studykit 源码在 `<skill-dir>/../study/tool/studykit/`(下文记作 `TOOL`,命令里写绝对路径);版本见其中 `pyproject.toml` 的 `version`。
+The studykit source is at `<skill-dir>/../study/tool/studykit/` (denoted `TOOL` below; use the absolute path in commands); the version is the `version` in its `pyproject.toml`.
 
-1. **检查 uv**:运行 `uv --version`。没有 uv 时停下,把对应系统的安装命令告诉用户,由用户自己执行(装好后可能要重开终端):
-   - Windows(PowerShell):`powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"`,或 `winget install --id=astral-sh.uv -e`
-   - macOS / Linux:`curl -LsSf https://astral.sh/uv/install.sh | sh`;macOS 也可 `brew install uv`
+1. **Check uv**: run `uv --version`. If uv is missing, stop and tell the user the install command for their system to run themselves (they may need to reopen the terminal afterward):
+   - Windows (PowerShell): `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"`, or `winget install --id=astral-sh.uv -e`
+   - macOS / Linux: `curl -LsSf https://astral.sh/uv/install.sh | sh`; on macOS, `brew install uv` also works
 
-   Claude Code 里可以提示用户输入 `! <命令>` 直接在会话中执行。
-2. **确认**:`action=tool` 时先用一句话问用户,例如"需要安装(或从 0.2.0 升级到 0.3.0)学习工具 studykit,用 `uv tool install`,可以吗?"。首次设置时用户已在第 2 步答复,不再问。
-3. **安装**:`uv tool install --force TOOL`(升级也用这条命令)。uv 会就地构建源码,并按需下载构建后端、Python 和依赖库(pypdfium2、trafilatura、GitPython 等,都有预编译包),需要联网。
-4. **验证**:`studykit --version` 应输出 `pyproject.toml` 里的版本,`studykit selftest` 应输出"自检通过"。
-   - 找不到 `studykit` 命令:运行 `uv tool update-shell`,请用户重开终端或 agent 会话。在此之前可以用 `uv tool dir --bin` 查到目录,用 `<该目录>/studykit` 的完整路径调用。
-   - 自检失败:把输出原样告诉用户,不要绕过。
-5. 用一句话告诉用户装好了哪个版本。再运行 `studykit env`:没有 git 时提醒"学源码需要 git"并给出 `hints` 里的安装方法;扫描件 OCR 要另装 ocrmypdf 和 tesseract,只在导入扫描件时才需要,这里不装。
+   In Claude Code, you can prompt the user to type `! <command>` to run it directly in the session.
+2. **Confirm**: for `action=tool`, first ask the user in one sentence, e.g. "Install (or upgrade from 0.3.0 to 0.4.0) the learning tool studykit with `uv tool install`, okay?". On first setup, the user already answered in step 2, so do not ask again.
+3. **Install**: `uv tool install --force TOOL` (the same command is used for upgrades). uv builds the source in place and downloads the build backend, Python, and dependencies on demand (pypdfium2, trafilatura, GitPython, etc., all have prebuilt wheels); network access is needed.
+4. **Verify**: `studykit --version` should output the version from `pyproject.toml`, and `studykit selftest` should output "self-test passed".
+   - If the `studykit` command is not found: run `uv tool update-shell` and ask the user to reopen the terminal or agent session. Before that, you can find the directory with `uv tool dir --bin` and invoke `<that directory>/studykit` by its full path.
+   - If self-test fails: tell the user the output verbatim; do not work around it.
+5. Tell the user in one sentence which version was installed. Then run `studykit env`: if git is missing, remind them "learning source code needs git" and give the install method from `hints`; scanned-document OCR requires additionally installing ocrmypdf and tesseract, needed only when importing scans, so do not install them here.

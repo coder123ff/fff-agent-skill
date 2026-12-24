@@ -1,42 +1,42 @@
-# uNN 问题式标题
-- 仓库:<资料名> @<短提交>(<版本>)
-- 形态:链路 | 机制
-- 日期:YYYY-MM-DD
+# uNN <question-style title>
+- Repo: <material name> @<short commit> (<version>)
+- Shape: trace | mechanism
+- Date: YYYY-MM-DD
 
-## 要回答的问题
-- 本单元的唯一问题,以及拆出来的 1 到 5 个核心概念或子问题(问句,按内容,不硬凑)
+## Question to answer
+- The single question of this unit, plus 1 to 5 core concepts or sub-questions split from it (questions, based on the content, without forcing it)
 
-## 原理
-- 背后的理论或算法(有则写,带出处),论文概念与代码的对应,实现与论文的不同
+## Principles
+- Underlying theory or algorithm (write if there is one, with its source), the mapping from paper concepts to code, and differences between the implementation and the paper
 
-## 全景
-- 调用时序图或结构图(Mermaid),图后一句话解读
-- 主线步骤,每步一行 `path:line` + 作用
+## Overview
+- Call sequence diagram or structure diagram (Mermaid), with a one-sentence interpretation after the diagram
+- Main-line steps, one line per step: `path:line` + its role
 
-## 各站要点
-### 站 1 标题
-- 作用:…
-- 机制:…(关键代码不超过 10 行,注明 `path:起-止`)
-- 为什么:…(推断标置信度)
-- 反事实 / 边界 / 代价 / 演进:讲到的写,没有的不写
-(每站一节)
+## Station points
+### Station 1 <title>
+- Purpose: ...
+- Mechanism: ... (key code no more than 10 lines; note `path:start-end`)
+- Why: ... (mark confidence for inferences)
+- Counterfactual / Boundaries and failure modes / Cost / Evolution: write what was covered; omit what was not
+(one section per station)
 
-## 推演
-- 一组具体输入从头走到尾的推演表:| 步骤 | 代码 | 状态变化 |
+## Walkthrough
+- Walkthrough table for a concrete set of inputs from start to end: | Step | Code | State change |
 
-## 不变量与边界
-- 代码始终保持的性质;并发、溢出、空值等边界怎么处理
+## Invariants and boundaries
+- Properties the code always maintains; how boundaries such as concurrency, overflow and null values are handled
 
-## 测试与实验
-- 相关测试固定了什么行为(`path:line`)
-- 实验结论(`labs/...`),与预测的差异
+## Tests and experiments
+- What behaviors the related tests pin down (`path:line`)
+- Lab conclusions (`labs/...`), and differences from predictions
 
-## 总结
-### 一句话总结
-> [待用户填写]
-### 我的理解
-> [待用户填写]
-### 易错点(来自测验)
+## Summary
+### One-sentence summary
+> [To be filled in by the learner]
+### My understanding
+> [To be filled in by the learner]
+### Common mistakes (from quiz)
 - ...
-### 待深挖
-- 讲解中列出、还没讲的内容
+### To explore
+- Content listed during teaching that has not been covered yet
