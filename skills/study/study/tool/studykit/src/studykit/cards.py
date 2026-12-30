@@ -21,8 +21,8 @@ from .common import find_root, workspace_file
 
 ORDER = ["type", "source", "due", "stability", "difficulty", "reps", "lapses", "last_review"]
 NEW_CARD = {"stability": "0", "difficulty": "0", "reps": "0", "lapses": "0", "last_review": "-"}
-HEAD = re.compile(r"^## card ((?:ch|u)\d{2}-\d{3})\s*$")
-UNIT_STEM = re.compile(r"^(?:ch|u)\d{2}$")
+HEAD = re.compile(r"^## card ((?:ch|u)\d{2,3}-\d{3})\s*$")
+UNIT_STEM = re.compile(r"^(?:ch|u)\d{2,3}$")
 META = re.compile(r"^- (\w+): (.*?)\s*$")
 
 
@@ -71,6 +71,8 @@ def check(path: Path):
         in_meta = False
         body.append(line)
     close()
+    if not seen:
+        problems.append("no cards found in file")
     return problems
 
 

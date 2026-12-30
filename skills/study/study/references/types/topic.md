@@ -11,6 +11,7 @@ The user says "make a topic", "connect these materials around X", "compare A and
 ```
 # <topic title>
 - type: topic
+- genre: <technical / nonfiction / math / language / paper>
 - goal: …
 - level: <beginner / intermediate / advanced>
 - deadline: <YYYY-MM-DD or none>
@@ -37,18 +38,18 @@ The `Location` column writes `<material name> <that material's own citation form
 
 ## Workflow
 
-| Stage | Skill | Description |
+| Stage | Stage file | Description |
 |---|---|---|
-| Import | `study-init-topic` | Break down sub-questions, find materials in the workspace, write the matrix and unit stubs; missing materials are only listed as suggestions |
-| Prepare | `study-synthesize` | Once before each unit's teaching: read the relevant parts of each material and write the synthesis text; status → `prepared` |
-| Preview | `study-preview` | |
-| Teach | `study-teach` | Teach in the order "what each material says → comparison → synthesis"; at the end write the coverage checklist |
-| Teaching audit | `study-teach-audit` | After teaching and before the quiz, independently spot-check coverage |
-| Lab | `study-lab` (optional) | When materials conflict and an experiment can decide |
-| Quiz | `study-quiz` | |
-| Consolidate | `study-notes` → `study-cards` → `study-cards-audit` | |
+| Import | `stage init-topic` | Break down sub-questions, find materials in the workspace, write the matrix and unit stubs; missing materials are only listed as suggestions |
+| Prepare | `stage synthesize` | Once before each unit's teaching: read the relevant parts of each material and write the synthesis text; status → `prepared` |
+| Preview | `stage preview` | |
+| Teach | `stage teach` | Teach in the order "what each material says → comparison → synthesis"; at the end write the coverage checklist |
+| Teaching audit | `stage teach-audit` | After teaching and before the quiz, independently spot-check coverage |
+| Lab | `stage lab` (optional) | When materials conflict and an experiment can decide |
+| Quiz | `stage quiz` | |
+| Consolidate | `stage notes` → `stage cards` → `stage cards-audit` | |
 
-The suggested import materials listed by `study-init-topic` are asked about by `study`, which asks the user whether to import them; after import, use `study-init-topic action=add` to add them to the matrix.
+The suggested import materials listed by `stage init-topic` are asked about by `study`, which asks the user whether to import them; after import, use `stage init-topic action=add` to add them to the matrix.
 
 ## Units and materials
 
@@ -98,7 +99,7 @@ Question count is based on the number of core concepts (1–2 questions per core
 
 ## Notes
 
-Template `study-notes/templates/topic.md` (synthesis notes). Permanent notes may link to existing permanent notes of cited materials (write `[[<material name>/<slug>]]`).
+Template `references/templates/notes/topic.md` (synthesis notes). Permanent notes may link to existing permanent notes of cited materials (write `[[<material name>/<slug>]]`).
 
 ## Cards
 

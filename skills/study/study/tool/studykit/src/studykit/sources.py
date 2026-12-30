@@ -8,21 +8,20 @@ Subdirectories containing .pdf/.epub without source.md are listed as pending (bo
 """
 from __future__ import annotations
 
-import re
-
 from .common import UNIT, emit, find_root, contract_problems, layout_problems, read_meta, sources
-
-ROW = re.compile(r"^\|\s*((?:ch|u)\d{2})\s*\|\s*([^|]*?)\s*\|\s*([^|]*?)\s*\|")
 
 
 def progress(src):
+    from .progress import read_table  # reuse the escaped-pipe-aware table parser
+
     f = src / "_meta" / "progress.md"
     rows = []
     if f.is_file():
-        for line in f.read_text(encoding="utf-8").split("\n"):
-            m = ROW.match(line.strip())
-            if m and UNIT.match(m.group(1)):
-                rows.append({"unit": m.group(1), "title": m.group(2), "status": m.group(3)})
+        _path, _lines, table = read_table(src)
+        for unit, row in table.items():
+            cells = row["cells"]
+            if UNIT.match(cells[0]):
+                rows.append({"unit": cells[0], "title": cells[1], "status": cells[2]})
     return rows
 
 
@@ -35,8 +34,9 @@ def cmd_sources(args):
         counts = {}
         for r in rows:
             counts[r["status"] or "unknown"] = counts.get(r["status"] or "unknown", 0) + 1
-        out.append({"material": src.name, "type": meta.get("type", ""), "title": meta.get("title", ""),
-                    "path": src.relative_to(root).as_posix(), "units": len(rows), "status": counts})
+        out.append({"material": src.name, "type": meta.get("type", ""), "genre": meta.get("genre", ""),
+                    "title": meta.get("title", ""), "path": src.relative_to(root).as_posix(),
+                    "units": len(rows), "status": counts})
     candidates = list(root.iterdir())
     mroot = root / "materials"
     if mroot.is_dir():

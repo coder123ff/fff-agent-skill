@@ -1,6 +1,6 @@
 # Suite layout: one folder, one installation unit
 
-> Status: partly superseded by [ADR 0002](0002-tool-source-in-suite.md) (the wheel and top-level `tools/` clauses); the clause that "`install.py` is the only distribution mechanism" is superseded by [ADR 0006](0006-no-install-script.md).
+> Status: partly superseded by [ADR 0002](0002-tool-source-in-suite.md) (the wheel and top-level `tools/` clauses), [ADR 0006](0006-no-install-script.md) (the clause that "`install.py` is the only distribution mechanism"), and [ADR 0007](0007-one-study-skill.md) (the 18-sibling-skill layout).
 
 This repository stores skills at a fixed two-level depth: `skills/<suite>/<skill>/SKILL.md`. The 18 skills of the study suite have a hard constraint: the `study` entry skill finds internal skills via relative paths `../study-*`, so they must be flat siblings. The suite directory therefore serves directly as their shared skills directory, and skills inside a suite cannot be split into functional subdirectories. Installing means copying every skill directory under the suite directory into a target skills directory.
 

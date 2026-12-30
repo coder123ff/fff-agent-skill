@@ -2,7 +2,7 @@
 
 Supersedes the clauses in [ADR 0001](0001-suite-layout.md) that the wheel is committed to git and that tool source lives in top-level `tools/`.
 
-studykit source lives in `skills/study/study/tool/studykit/`, is copied to the target machine with the suite, and is built and installed by `study-setup` with `uv tool install <source directory>`. The version is the `version` in that directory's `pyproject.toml`. The repository no longer commits a wheel and has no build script.
+studykit source lives in `skills/study/study/tool/studykit/`, is copied to the target machine with the suite, and is built and installed by the `setup` stage with `uv tool install <source directory>`. The version is the `version` in that directory's `pyproject.toml`. The repository no longer commits a wheel and has no build script.
 
 ## Considered Options
 

@@ -337,6 +337,16 @@ def cmd_selftest(_args):
         (pbook / "_meta" / "progress.md").write_text(table, encoding="utf-8")
         run("progress", "set", "--source", "demo-pdf", "--unit", "ch01", "--status", "previewed", "--mode", "explain-first")
         run("progress", "set", "--source", "demo-pdf", "--unit", "ch01", "--status", "taught")
+        run("progress", "set", "--source", "demo-pdf", "--unit", "ch01", "--status", "quizzed", "--quiz", "80%", ok=1)  # gate: no records
+        (pbook / "quizzes").mkdir()
+        (pbook / "quizzes" / "ch01.md").write_text(
+            "# ch01 Quiz: Demo\n\n## Round 1 (2000-01-01)\n"
+            "| # | Level | Core | Question | Answer summary | Score | Source |\n|---|---|---|---|---|---|---|\n"
+            "| 1 | recall | yes | q1 | a1 | 2 | Chapter 1 p.1 |\n\nTotal: 2/2\nResult: passed\n", encoding="utf-8")
+        (pbook / "sessions").mkdir()
+        (pbook / "sessions" / "2000-01-01.md").write_text(
+            "## Teach audit ch01\n- Result: passed\n- Sampled: 1 points (completeness: 1 sections)\n- Gaps: none\n"
+            "- Independent: no\n", encoding="utf-8")
         run("progress", "set", "--source", "demo-pdf", "--unit", "ch01", "--status", "quizzed", "--quiz", "80%")
         run("progress", "set", "--source", "demo-pdf", "--unit", "ch01", "--status", "taught")  # roll back to re-teach
         run("progress", "set", "--source", "demo-pdf", "--unit", "ch01", "--status", "quizzed", "--quiz", "90%")

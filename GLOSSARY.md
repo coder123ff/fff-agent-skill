@@ -30,6 +30,10 @@ _Avoid_: course, textbook, asset
 A document describing how one **material** type works: how to identify and import it, how to cite sources, and how to teach and quiz it.
 _Avoid_: template, configuration
 
+**Genre**:
+The content and teaching form of a **material** (technical, nonfiction, math, language, paper), independent of its type. It selects the profile that governs points, teaching, exercises, quizzes and cards.
+_Avoid_: category, subject
+
 **Unit**:
 The smallest complete chunk of a **material**: a chapter of a book, one web article, or one topic within a source repository or topic. The unit id is its unique identifier.
 _Avoid_: chapter, lesson, module
@@ -58,6 +62,10 @@ _Avoid_: lecture, summarize
 All points listed when a **unit** is taught, each marked taught or skipped with a reason.
 _Avoid_: outline, table of contents
 
+**Teaching record**:
+The record of each explanation, written before it is sent to the learner, kept with the **material** so an independent audit can check what was actually taught.
+_Avoid_: transcript, teaching log
+
 **Core concept**:
 A concept that the core question of a **unit** depends on, or that later units depend on; not every point in the unit.
 _Avoid_: key knowledge, key point, fact
@@ -67,7 +75,7 @@ A **quiz** question that tests a **core concept**. Every core concept must be co
 _Avoid_: key question, must-test question
 
 **Teaching audit**:
-An independent check, by a party that does not rely on the teaching context, that goes back to the source to verify whether the **coverage checklist** is complete and whether sampled points were really taught and taught correctly. Only a passing audit allows moving on to the quiz.
+An independent check, by a party that does not rely on the teaching context, that goes back to the source and compares it with the **teaching record** and **coverage checklist** to verify whether the checklist is complete and whether sampled points were really taught and taught correctly. It reports its sample size and whether it was independent. Only a passing audit allows moving on to the quiz.
 _Avoid_: review, recheck
 
 **Quiz**:
@@ -94,10 +102,10 @@ _Avoid_: error, correction
 The agreed file and directory formats of a **workspace**, with a version number. Skills and command-line tools read and write according to it.
 _Avoid_: specification, schema
 
-**Internal skill**:
-A **skill** not triggered directly by the user, called by the entry skill `study` as needed.
-_Avoid_: subskill
+**Stage**:
+A step of the learning workflow (import, preview, teach, audit, quiz, ...) described by a reference file inside the single `study` skill. The router selects a stage and passes it self-contained parameters.
+_Avoid_: internal skill, subskill
 
 **Router**:
-The role of the entry skill `study`: determine which **material** the learner is studying and which **status** it is in, call the corresponding internal skill, and ensure state is written back. It does not teach itself.
+The role of the `study` skill: determine which **material** the learner is studying and which **status** it is in, run the corresponding **stage**, and ensure state is written back. It does not teach itself.
 _Avoid_: controller, dispatcher

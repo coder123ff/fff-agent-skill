@@ -12,6 +12,7 @@ EPUBs with epub:type="pagebreak" page markers output <!-- p.N -->. Images are wr
 """
 from __future__ import annotations
 
+import argparse
 import posixpath
 import re
 import sys
@@ -24,7 +25,15 @@ from ebooklib import epub
 from .common import emit
 from .htmlmd import html_to_md
 
-SLUG = re.compile(r"ch\d{2}-[a-z0-9]+(-[a-z0-9]+)*")
+SLUG = re.compile(r"ch\d{2,3}-[a-z0-9]+(-[a-z0-9]+)*")
+EXTRACT_HELP = """spec.json format:
+{
+  "chapters": [
+    {"slug": "ch03-sidecar", "title": "Chapter 3: The Sidecar Pattern", "start": 5, "end": 7}
+  ]
+}
+start/end are spine indices from `studykit epub toc` (inclusive on both ends). Slugs are ch + two or three digits
+plus a lowercase hyphenated title."""
 
 
 def open_epub(path):
@@ -89,7 +98,7 @@ def cmd_extract(args):
     spec = json.loads(Path(args.spec).read_text(encoding="utf-8"))
     bad = [c["slug"] for c in spec["chapters"] if not SLUG.fullmatch(c["slug"])]
     if bad:
-        sys.exit(f"slug must look like ch03-sidecar (ch + two digits + lowercase hyphenated title): {bad}")
+        sys.exit(f"slug must look like ch03-sidecar (ch + two or three digits + lowercase hyphenated title): {bad}")
     b = Book(args.epub)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -124,7 +133,8 @@ def register(sub):
     q = s.add_parser("toc", help="List spine documents and TOC entries")
     q.add_argument("--epub", required=True)
     q.set_defaults(fn=cmd_toc)
-    q = s.add_parser("extract", help="Extract chapter Markdown according to spec")
+    q = s.add_parser("extract", help="Extract chapter Markdown according to spec", epilog=EXTRACT_HELP,
+                     formatter_class=argparse.RawDescriptionHelpFormatter)
     q.add_argument("--epub", required=True)
     q.add_argument("--out", required=True)
     q.add_argument("--spec", required=True)

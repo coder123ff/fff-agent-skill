@@ -24,8 +24,10 @@ CJK layout mode: paragraphs have an indented first line and flush-left continuat
 """
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
+import math
 import re
 import sys
 from pathlib import Path
@@ -37,16 +39,27 @@ ROMAN = ["", "i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x", "xi", 
          "xv", "xvi", "xvii", "xviii", "xix", "xx", "xxi", "xxii", "xxiii", "xxiv", "xxv", "xxvi",
          "xxvii", "xxviii", "xxix", "xxx"]
 
-HDR_FTR = [
-    re.compile(r"^\s*\S.*\|\s*(\d{1,4}|[ivxlc]{1,6})\s*$"),
-    re.compile(r"^\s*(\d{1,4}|[ivxlc]{1,6})\s*\|\s*\S.*$"),
-    re.compile(r"^\s*(\d{1,4}|[ivxlc]{1,6})\s*$"),
-]
-SLUG = re.compile(r"ch\d{2}-[a-z0-9]+(-[a-z0-9]+)*")
+PAGE_NUMBER = re.compile(r"^\s*(\d{1,4}|[ivxlc]{1,6})\s*$", re.I)
+SLUG = re.compile(r"ch\d{2,3}-[a-z0-9]+(-[a-z0-9]+)*")
 SENT_END = re.compile(r"[.!?:;)\"'”’…]$")
 CODE_CHARS = re.compile(r"[$={}()<>;|\\/#]|--|::")
 CODE_LINE = re.compile(r"^\$ |^[-\w.]+:(\s|$)|[={}<>;|\\]|--|::")
 SOFT_HYPHENS = ("‐", "­")
+
+EXTRACT_HELP = """spec.json format:
+{
+  "page_offset": 18,          # printed page = PDF page - page_offset (body)
+  "body_start_pdf": 19,       # from this PDF page onward use Arabic page numbers
+  "roman_offset": 2,          # front matter: Roman numeral page = PDF page - roman_offset
+  "extra_header_footer": [],  # additional header/footer regexes (optional)
+  "cjk": false,               # optional; default auto-detects CJK by character ratio
+  "chapters": [
+    {"slug": "ch03-sidecar", "title": "Chapter 3: The Sidecar Pattern", "start": 39, "end": 48}
+  ]
+}
+Slugs are ch + two or three digits plus a lowercase hyphenated title; page numbers are PDF page numbers,
+inclusive on both ends. Headers and footers are removed only when they are the page's printed page number or a
+line repeated across pages (or match extra_header_footer)."""
 
 
 # ---------- Text layer (cached: find/pages/extract are often called repeatedly on the same book) ----------
@@ -57,7 +70,7 @@ def layout_pages(pdf: str | Path) -> tuple[list[str], list[list[int]], dict]:
     if not p.is_file():
         sys.exit(f"PDF not found: {pdf}")
     st = p.stat()
-    engine = Path(pdftext.__file__).read_bytes()  # invalidate the cache automatically when engine code changes
+    engine = Path(pdftext.__file__).read_bytes() + Path(__file__).read_bytes()  # invalidate cache when engine/layout code changes
     key = hashlib.sha1(f"{__version__}|{p}|{st.st_size}|{st.st_mtime_ns}".encode() + engine).hexdigest()[:16]
     cache = tool_dir("cache") / f"layout-{key}.json"
     if cache.is_file():
@@ -75,33 +88,62 @@ def indent(line):
 
 
 def running_head(line, label):
-    """Header/footer: the page's printed page number alone on a line, or separated from the title by 2+ whitespace characters (including full-width space) at line start/end."""
+    """Header/footer: the page's printed page number alone on a line, or separated from the title by 2+ whitespace
+    characters (including full-width space) at line start/end. A single space is not enough: body lines such as
+    "Exercise 4. Solve x + 3 = 7" must never be mistaken for a header."""
     if not label:
         return False
     s = line.strip()
     lab = re.escape(label)
-    if re.fullmatch(lab, s, re.I) or re.match(rf"{lab}(\s{{2,}}|　)\S", s, re.I) \
-            or re.search(rf"\S(\s{{2,}}|　){lab}$", s, re.I):
-        return True
-    # When the title is long, layout conversion may leave only 1 space; restrict to short lines
-    # to avoid mistakenly deleting a body first line ending in a digit
-    return len(s) <= 50 and not SENT_END.search(s[:-len(label)].rstrip()) and \
-        bool(re.match(rf"{lab}\s\S", s, re.I) or re.search(rf"\S\s{lab}$", s, re.I))
+    return bool(re.fullmatch(lab, s, re.I) or re.match(rf"{lab}(?:\s{{2,}}|　)\S", s, re.I)
+                or re.search(rf"\S(?:\s{{2,}}|　){lab}$", s, re.I))
 
 
-def strip_header_footer(lines, extra, label=None):
-    """Return the line numbers to keep."""
-    pats = HDR_FTR + [re.compile(p) for p in extra]
+def repeat_key(line):
+    """Normalize an edge line for cross-page repetition detection: standalone page numbers become #, spacing
+    collapses. Digits inside tokens (e.g. 3x) stay, so different exercise equations do not collide."""
+    s = re.sub(r"\s+", " ", line.strip())
+    s = re.sub(r"(?<![\w.])\d{1,4}(?![\w.])", "#", s)
+    return s.lower()
+
+
+def repeated_edge_lines(pages):
+    """Keys of header/footer-like lines repeated near the top or bottom of many pages."""
+    if len(pages) < 2:
+        return set()
+    counts = {}
+    for text in pages:
+        raw = [l.strip() for l in text.replace("\r", "").split("\n") if l.strip()]
+        for line in {repeat_key(l) for l in raw[:2] + raw[-2:]}:
+            if any(ch.isalpha() for ch in line):
+                counts[line] = counts.get(line, 0) + 1
+    threshold = max(2, math.ceil(0.3 * len(pages)))
+    return {k for k, n in counts.items() if n >= threshold}
+
+
+def strip_header_footer(lines, extra, label=None, repeated=None):
+    """Return the line numbers to keep. Only page-number lines, repeated edge lines, and extra_header_footer
+    regexes are removed; ordinary body lines ending in a number stay."""
+    pats = [re.compile(p) for p in extra]
+    repeated = repeated or set()
     nonempty = [i for i, l in enumerate(lines) if l.strip()]
     edge = set(nonempty[:2] + nonempty[-2:])
-    return [i for i, l in enumerate(lines)
-            if not (i in edge and (running_head(l, label) or any(p.match(l) for p in pats)))]
+    keep = []
+    for i, l in enumerate(lines):
+        if i in edge:
+            s = l.strip()
+            if any(p.match(l) for p in pats) or running_head(l, label) or repeat_key(l) in repeated:
+                continue
+            if label and PAGE_NUMBER.match(s) and s.lower() == label.lower():
+                continue
+        keep.append(i)
+    return keep
 
 
-def page_lines(text, extra, label, mono):
+def page_lines(text, extra, label, mono, repeated=None):
     """Lines after stripping headers and footers, plus whether each line is monospace (code)."""
     raw = [l.rstrip() for l in text.replace("\r", "").split("\n")]
-    keep = strip_header_footer(raw, extra, label)
+    keep = strip_header_footer(raw, extra, label, repeated)
     mono = set(mono or ())
     return [raw[i] for i in keep], [i in mono for i in keep]
 
@@ -121,6 +163,13 @@ def join_prose(lines):
     return out
 
 
+def looks_like_prose(s):
+    """A line is prose rather than a heading/code when it has enough words or is a full sentence."""
+    t = s.strip()
+    words = re.findall(r"[A-Za-z0-9]+(?:['’-][A-Za-z0-9]+)*", t)
+    return len(words) >= 4 or (len(t) >= 25 and bool(SENT_END.search(t)))
+
+
 def split_paragraphs(block):
     """Within one block, if the previous line ends with sentence-ending punctuation and is clearly shorter than the block's longest line, treat it as a paragraph boundary."""
     longest = max(len(l.strip()) for l in block)
@@ -135,8 +184,8 @@ def split_paragraphs(block):
     return paras
 
 
-def convert_page(text, extra, label=None, mono=None):
-    lines, is_mono = page_lines(text, extra, label, mono)
+def convert_page(text, extra, label=None, mono=None, repeated=None):
+    lines, is_mono = page_lines(text, extra, label, mono, repeated)
     nonblank = [l for l in lines if l.strip()]
     if not nonblank:
         return "", 0
@@ -146,6 +195,17 @@ def convert_page(text, extra, label=None, mono=None):
     while i < n:
         if not lines[i].strip():
             i += 1
+            continue
+        # First-line indented prose: a prose line indented past the body margin starts a paragraph, it is not code
+        # and not a centered heading. Keep collecting the flush-left continuation lines.
+        if not is_mono[i] and indent(lines[i]) >= base + 3 and looks_like_prose(lines[i]):
+            block = [lines[i]]
+            i += 1
+            while i < n and lines[i].strip() and indent(lines[i]) < base + 3 and not is_mono[i]:
+                block.append(lines[i])
+                i += 1
+            for para in split_paragraphs(block):
+                out.append(join_prose(para))
             continue
         if indent(lines[i]) >= base + 3 or is_mono[i]:
             block, has_mono = [], is_mono[i]
@@ -160,11 +220,12 @@ def convert_page(text, extra, label=None, mono=None):
             texts = [l.strip() for l in block if l.strip()]
             if has_mono:  # monospace font: code, no further guessing
                 pass
-            elif len(texts) <= 3 and all(len(t) <= 70 and not CODE_CHARS.search(t) for t in texts):
+            elif len(texts) <= 3 and not any(looks_like_prose(t) for t in texts) and \
+                    all(len(t) <= 70 and not CODE_CHARS.search(t) for t in texts):
                 out.extend("### " + t for t in texts)  # centered chapter titles/subheadings, not code
                 continue
             elif not any(CODE_LINE.search(t) for t in texts) and \
-                    sum(len(t.split()) for t in texts) / len(texts) >= 5:
+                    all(looks_like_prose(t) for t in texts):
                 out.extend(join_prose(p) for p in split_paragraphs(texts))  # indented quotes/notes are body text
                 continue
             ind = min(indent(l) for l in block if l.strip())
@@ -175,7 +236,8 @@ def convert_page(text, extra, label=None, mono=None):
         while i < n and lines[i].strip() and indent(lines[i]) < base + 3 and not is_mono[i]:
             block.append(lines[i])
             i += 1
-        if len(block) == 1 and len(block[0].strip()) <= 80 and not SENT_END.search(block[0].strip()):
+        if len(block) == 1 and len(block[0].strip()) <= 80 and not SENT_END.search(block[0].strip()) \
+                and not looks_like_prose(block[0]):
             out.append("### " + block[0].strip())
             continue
         for para in split_paragraphs(block):
@@ -194,10 +256,11 @@ EMPTY_PARENS = re.compile(r"(?<=\w) ?\( \)")
 CJK_SENT_END = re.compile(r"[。！？：；…”」』.!?:;]$")
 NUM_CODE = re.compile(r"^\d{1,5}:(\s|$)")
 COMMENT = re.compile(r"^(/\*|\*/|\*|//)")
-SECTION = re.compile(r"^(第\s*\d+\s*章|\d+(\.\d+)+\s)")
+SECTION = re.compile(r"^(第\s*\d+\s*章|\d+(?:\.\d+)*[.、]?\s+\S)")
 LIST_ITEM = re.compile(r"^([①-⑳●•・■□◆]|[(（]\d+[)）])")
 FOOTNOTE = re.compile(r"^[A-Z] [^\x00-\x7f]")
-CAPTION = re.compile(r"^(图|表|代码清单)\s*\d+\.\d+　")
+CAPTION = re.compile(r"^(图|表|代码清单|Figure|Table|Listing)\s*\d+(?:[.\-]\d+)?[.:：　]")
+EXERCISE = re.compile(r"^(Exercise|Problem|Question|习题|练习|例题)\s*\d+(?:[.\-:：、\s]|$)")
 
 
 def width(line):
@@ -230,8 +293,8 @@ def join_cjk(parts):
     return out
 
 
-def convert_page_cjk(text, extra, label=None, mono=None):
-    lines, is_mono = page_lines(text, extra, label, mono)
+def convert_page_cjk(text, extra, label=None, mono=None, repeated=None):
+    lines, is_mono = page_lines(text, extra, label, mono, repeated)
     nonblank = [l for l in lines if l.strip()]
     if not nonblank:
         return "", 0
@@ -240,10 +303,14 @@ def convert_page_cjk(text, extra, label=None, mono=None):
     n = len(lines)
     out, code_blocks, i = [], 0, 0
 
+    def is_heading(j):
+        s = lines[j].strip()
+        return bool(SECTION.match(s) and len(s) <= 40 and not re.search("[。，]", s))
+
     def special(j, after_blank):
         s = lines[j].strip()
-        return (is_mono[j] or NUM_CODE.match(s) or LIST_ITEM.match(s) or CAPTION.match(s)
-                or (after_blank and (FOOTNOTE.match(s) or SECTION.match(s))))
+        return (is_mono[j] or NUM_CODE.match(s) or LIST_ITEM.match(s) or CAPTION.match(s) or EXERCISE.match(s)
+                or is_heading(j) or (after_blank and FOOTNOTE.match(s)))
 
     def next_nonblank(j):
         while j < n and not lines[j].strip():
@@ -270,11 +337,11 @@ def convert_page_cjk(text, extra, label=None, mono=None):
             out.append("```\n" + "\n".join(l[ind:] for l in block) + "\n```")
             code_blocks += 1
             continue
-        if after_blank and SECTION.match(s) and len(s) <= 40 and not re.search("[。，]", s):
+        if is_heading(i):
             out.append("### " + norm_cjk(s).replace("　", " "))  # normalize full-width spaces after section numbers to half-width
             i += 1
             continue
-        if LIST_ITEM.match(s) or FOOTNOTE.match(s) or CAPTION.match(s):
+        if EXERCISE.match(s) or LIST_ITEM.match(s) or (after_blank and FOOTNOTE.match(s)) or CAPTION.match(s):
             ind0, parts, last = indent(lines[i]), [s], lines[i]
             i += 1
             while True:  # continuation lines only when the previous line filled the width
@@ -370,7 +437,7 @@ def load_spec(path) -> dict:
     spec = json.loads(Path(path).read_text(encoding="utf-8"))
     bad = [c["slug"] for c in spec["chapters"] if not SLUG.fullmatch(c["slug"])]
     if bad:
-        sys.exit(f"slug must look like ch03-sidecar (ch + two digits + lowercase hyphenated title): {bad}")
+        sys.exit(f"slug must look like ch03-sidecar (ch + two or three digits + lowercase hyphenated title): {bad}")
     return spec
 
 
@@ -384,6 +451,7 @@ def cmd_extract(args):
     if cjk is None:
         cjk = is_cjk_book(pages)
     convert = convert_page_cjk if cjk else convert_page
+    repeated = repeated_edge_lines(pages)
     report = []
     for ch in spec["chapters"]:
         start, end = ch["start"], min(ch["end"], len(pages))
@@ -392,7 +460,7 @@ def cmd_extract(args):
                  f" (PDF pages {start}–{end}, page_offset = {spec['page_offset']})", ""]
         bad_pages, total_code, chars = [], 0, 0
         for no in range(start, end + 1):
-            body, codes = convert(pages[no - 1], extra, page_label(no, spec), mono[no - 1])
+            body, codes = convert(pages[no - 1], extra, page_label(no, spec), mono[no - 1], repeated)
             total_code += codes
             chars += len(body)
             if len(body) < 50 or "�" in body:
@@ -427,7 +495,8 @@ def register(sub):
     q.add_argument("--pattern", required=True)
     q.add_argument("--lines", type=int, default=3)
     q.set_defaults(fn=cmd_find)
-    q = s.add_parser("extract", help="Extract chapter Markdown according to spec")
+    q = s.add_parser("extract", help="Extract chapter Markdown according to spec", epilog=EXTRACT_HELP,
+                     formatter_class=argparse.RawDescriptionHelpFormatter)
     q.add_argument("--pdf", required=True)
     q.add_argument("--out", required=True)
     q.add_argument("--spec", required=True)

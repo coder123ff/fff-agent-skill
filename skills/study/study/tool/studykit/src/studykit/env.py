@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import datetime as dt
 import importlib.metadata as md
+import os
 import platform
 import shutil
 import subprocess
@@ -93,7 +94,12 @@ TMP_PREFIX = "studykit-tmp-"
 
 def cmd_tmpdir(args):
     if not args.remove:
-        print(Path(tempfile.mkdtemp(prefix=TMP_PREFIX)).resolve())
+        path = Path(tempfile.mkdtemp(prefix=TMP_PREFIX))
+        try:
+            os.chmod(path, 0o700)
+        except OSError:
+            pass
+        print(path.resolve())
         return
     target = Path(args.remove).resolve()
     base = Path(tempfile.gettempdir()).resolve()

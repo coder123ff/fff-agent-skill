@@ -13,26 +13,27 @@ MODULES = {"env": "env", "today": "env", "tmpdir": "env", "sources": "sources", 
            "figures": "figures", "page": "figures", "web": "web", "repo": "repo", "sections": "sections",
            "cards": "cards", "review": "review", "progress": "progress", "errata": "errata", "selftest": "selftest"}
 
-DESCRIPTION = """Command-line tool for the study suite (study + study-*). Material types: book (PDF/EPUB), repo (source repository),
-web (collected web articles), topic (cross-material topic).
+DESCRIPTION = """Command-line tool for the single study skill. Material types: book (PDF/EPUB), repo (source repository),
+web (collected web articles), topic (cross-material topic). Genres: technical, nonfiction, math, language, paper.
 
   studykit env                      environment check (external tools such as git and OCR)
   studykit today                    today's date YYYY-MM-DD
-  studykit tmpdir [--remove PATH]   create / remove a working directory under the system temp directory
+  studykit tmpdir [--remove PATH]   create / remove a private working directory under the system temp directory
   studykit sources                  list all materials in the workspace
-  studykit pdf  textlayer|pages|find|extract      book: PDF extraction
-  studykit epub toc|extract                       book: EPUB extraction
+  studykit pdf  textlayer|pages|find|extract      book: PDF extraction (see pdf extract --help for spec format)
+  studykit epub toc|extract                       book: EPUB extraction (see epub extract --help for spec format)
   studykit figures index|show       book: figure index; render the original page containing a figure
   studykit page render              book: render any original book page as PNG
   studykit web fetch|images|image   web: fetch a body snapshot; list and fetch images
   studykit repo info|clone|status|show|grep|check-refs|history    repo: pinned-version code reading, citation checking
   studykit sections                 list a unit's sections and each section's figures, code listings, footnotes
-  studykit cards check              card format check
-  studykit progress set             progress table state transitions (validates legal transitions)
+  studykit cards check              card format check (rejects empty files)
+  studykit progress set             progress transitions with quiz/audit/cards gates and logged skip flags
   studykit errata list              errata list (cross-material, filterable by status)
   studykit review today|due|grade|queue|units|sync    spaced review scheduling (cross-material)
   studykit selftest                 self-test all features in a temporary directory
 
+Spec formats are in the --help output of `studykit pdf extract` and `studykit epub extract`.
 Run any subcommand with --help for usage."""
 
 

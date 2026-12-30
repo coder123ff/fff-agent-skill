@@ -33,7 +33,7 @@ from .common import emit, source_dir, tool_dir
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
 MAX_HTML = 8 * 1024 * 1024
 MAX_IMAGE = 15 * 1024 * 1024
-UNIT_RE = re.compile(r"^u\d{2}$")
+UNIT_RE = re.compile(r"^u\d{2,3}$")
 SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 LAZY_SRC = ("data-src", "data-original", "data-actualsrc", "data-lazy-src", "data-url")
 GUTTER = re.compile(r"gutter|line-numbers-rows|linenos|lineno|hljs-ln-numbers|pre-numbering|code-line-number", re.I)
@@ -176,7 +176,7 @@ def stats(md: str) -> dict:
 
 def cmd_fetch(args):
     if not UNIT_RE.match(args.unit):
-        sys.exit(f"web unit id should look like u03, got {args.unit!r}")
+        sys.exit(f"web unit id should look like u03 (up to three digits), got {args.unit!r}")
     if not SLUG_RE.match(args.slug):
         sys.exit(f"slug may contain only lowercase letters, digits and hyphens, got {args.slug!r}")
     if not args.url and not args.html:
@@ -186,11 +186,13 @@ def cmd_fetch(args):
     existing = sorted(out_dir.glob(f"{args.unit}-*.md")) if out_dir.is_dir() else []
     if existing:
         sys.exit(f"{args.unit} already exists ({existing[0].name}); not overwriting; use the next number for a new article")
+    saved_from = ""
     if args.html:
         hp = Path(args.html).resolve()
         if not hp.is_file():
             sys.exit(f"File not found: {hp}")
         raw, url, capture, html_dir = hp.read_bytes(), (check_http(args.url) if args.url else ""), "saved-html", hp.parent
+        saved_from = str(hp.parent.resolve())
     else:
         raw, url, ctype = download(args.url, MAX_HTML, "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5", timeout=args.timeout)
         if ctype and not re.search(r"html|xml", ctype, re.I):
@@ -202,7 +204,7 @@ def cmd_fetch(args):
     head = [f"# {meta['title']}", ""]
     head += [f"<!-- {k}: {v.replace('-->', '')} -->" for k, v in (
         ("url", url), ("author", meta["author"]), ("site", meta["site"]), ("published", meta["published"]),
-        ("fetched", dt.date.today().isoformat()), ("capture", capture)) if v]
+        ("fetched", dt.date.today().isoformat()), ("capture", capture), ("saved-from", saved_from)) if v]
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / f"{args.unit}-{args.slug}.md"
     path.write_text("\n".join(head) + "\n\n" + md + "\n", encoding="utf-8", newline="\n")
@@ -261,7 +263,14 @@ def cmd_image(args):
     stem = f"{src.name}-{args.unit}-img{args.n}"
     out_dir = tool_dir("render")
     if item["src"].startswith("file:"):
-        p = Path(url2pathname(urlparse(item["src"]).path))
+        cap = re.search(r"<!-- capture: (.+?) -->", text)
+        saved = re.search(r"<!-- saved-from: (.+?) -->", text)
+        if not cap or cap.group(1).strip() != "saved-html" or not saved:
+            sys.exit("local file image is only allowed for saved-html snapshots that record their original HTML directory")
+        base = Path(saved.group(1).strip()).resolve()
+        p = Path(url2pathname(urlparse(item["src"]).path)).resolve()
+        if not p.is_relative_to(base):
+            sys.exit(f"local image path escapes the saved HTML directory: {p}")
         if not p.is_file():
             sys.exit(f"Local image not found: {p}")
         out = out_dir / (stem + p.suffix.lower())

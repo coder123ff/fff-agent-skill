@@ -1,7 +1,7 @@
 [project]
 name = "studykit"
-version = "0.4.0"
-description = "Command-line tool for the study suite (study + study-*): PDF/EPUB chapter extraction and original-page rendering, web article snapshots, pinned-commit source reading and citation checks, card validation, spaced-repetition scheduling, and progress state transitions."
+version = "0.5.0"
+description = "Command-line tool for the study suite: PDF/EPUB chapter extraction and original-page rendering, web article snapshots, pinned-commit source reading and citation checks, card validation, spaced-repetition scheduling, and gated progress state transitions."
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [

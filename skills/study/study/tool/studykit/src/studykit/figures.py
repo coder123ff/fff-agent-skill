@@ -23,9 +23,9 @@ from pathlib import Path
 
 from .common import emit, source_dir, source_type, tool_dir
 
-CAPTION_CJK = re.compile(r"^(图|表|代码清单|清单|代码)\s*(\d+[.\-－]\d+)　\s*(.*)$")
-CAPTION_CJK_SPACE = re.compile(r"^(图|表|代码清单|清单|代码)\s*(\d+[.\-－]\d+) +(\S.*)$")
-CAPTION_WEST = re.compile(r"^(Figure|Fig\.|Table|Listing|Example)\s+(\d+[.\-]\d+)[.:]?\s+(.*)$")
+CAPTION_CJK = re.compile(r"^(图|表|代码清单|清单|代码)\s*(\d+(?:[.\-－]\d+)?)　\s*(.*)$")
+CAPTION_CJK_SPACE = re.compile(r"^(图|表|代码清单|清单|代码)\s*(\d+(?:[.\-－]\d+)?) +(\S.*)$")
+CAPTION_WEST = re.compile(r"^(Figure|Fig\.|Table|Listing|Example)\s+(\d+(?:[.\-]\d+)?)[.:]?\s+(.*)$")
 PROSE_AFTER = re.compile(r"(shows?|illustrates?|depicts?|summari[sz]es|lists?|presents?|contains?|gives|is|are|was|has|"
                          r"and|or|in|on|of|from|to|with|for|above|below|again)\b", re.I)
 # Canonical English kinds for output; Chinese caption words are still parsed from Chinese books.
@@ -33,7 +33,7 @@ KIND = {"图": "Figure", "表": "Table", "代码清单": "Listing", "清单": "L
         "Figure": "Figure", "Fig.": "Figure", "Table": "Table", "Listing": "Listing", "Example": "Listing"}
 PAGE = re.compile(r"^<!-- p\.(\S+) -->$")
 IMG = re.compile(r"<!-- img: (\S+) -->")
-CH_FILE = re.compile(r"^(ch\d{2})-.*\.md$")
+CH_FILE = re.compile(r"^(ch\d{2,3})-.*\.md$")
 ID_PREFIX = re.compile(r"^(代码清单|清单|代码|figure|fig\.|图|table|表|listing|example)(.+)$", re.I)
 ID_KIND = {"代码清单": "listing", "清单": "listing", "代码": "listing", "图": "figure", "表": "table",
            "fig": "figure", "fig.": "figure", "example": "listing"}

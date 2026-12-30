@@ -8,6 +8,7 @@ A unit is the smallest learning chunk: book uses chNN, other types use uNN.
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 import tempfile
@@ -16,8 +17,9 @@ from pathlib import Path
 
 CACHE_MAX_AGE = 2 * 24 * 3600  # seconds; cache files and rendered images older than this are cleaned up
 TYPES = ("book", "repo", "web", "topic")
-UNIT = re.compile(r"^(?:ch|u)\d{2}$")
-UNIT_FILE = re.compile(r"^((?:ch|u)\d{2})-[a-z0-9]+(?:-[a-z0-9]+)*\.md$")
+GENRES = ("technical", "nonfiction", "math", "language", "paper")
+UNIT = re.compile(r"^(?:ch|u)\d{2,3}$")
+UNIT_FILE = re.compile(r"^((?:ch|u)\d{2,3})-[a-z0-9]+(?:-[a-z0-9]+)*\.md$")
 META_LINE = re.compile(r"^- ([^\s:]+):[ \t]*(.*?)\s*$")
 # Directory holding unit materials: book and web store source snapshots (_text); repo and topic store generated guides
 # or synthesis texts (_units).
@@ -82,6 +84,10 @@ def tool_dir(name: str) -> Path:
     """A studykit-specific subdirectory of the system temp dir (cache / render), removing expired files."""
     d = Path(tempfile.gettempdir()) / "studykit" / name
     d.mkdir(parents=True, exist_ok=True)
+    try:
+        os.chmod(d, 0o700)
+    except OSError:
+        pass
     now = time.time()
     for f in d.iterdir():
         try:
@@ -199,7 +205,7 @@ def contract_problems(root: Path) -> list[str]:
         return [f"workspace contract version {have} is older than studykit's {CONTRACT_VERSION}: migrate the workspace "
                 f"as described in conventions.md, then continue"]
     return [f"workspace contract version {have} is newer than studykit's {CONTRACT_VERSION}: upgrade studykit "
-            f"(study-setup action=tool)"]
+            f"(stage setup action=tool)"]
 
 
 def workspace_file(root: Path, given: str) -> Path:
@@ -243,6 +249,14 @@ def source_type(src: Path) -> str:
     if t not in TYPES:
         sys.exit(f"{src.name}/_meta/source.md is missing a valid `- type:` line (one of {'/'.join(TYPES)}), got {t!r}")
     return t
+
+
+def source_genre(src: Path) -> str:
+    """Return the material's genre, or "" when old materials do not declare one yet."""
+    g = read_meta(src).get("genre", "")
+    if g and g not in GENRES:
+        sys.exit(f"{src.name}/_meta/source.md has invalid `- genre: {g}` (one of {'/'.join(GENRES)})")
+    return g
 
 
 def source_dir(given: str, root: str | None = None) -> Path:

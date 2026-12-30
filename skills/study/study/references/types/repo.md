@@ -1,6 +1,6 @@
 # Type profile: repo (source code repositories)
 
-Learning source code aims to **explain the details and principles thoroughly**: how the code works, why it is done this way, what would happen if done differently, boundary cases and costs, and to walk through the execution process with concrete numeric values. Preparation (`study-code-trace`) prepares enough material; teaching (`study-code-teach`) explains thoroughly following the "seven layers".
+Learning source code aims to **explain the details and principles thoroughly**: how the code works, why it is done this way, what would happen if done differently, boundary cases and costs, and to walk through the execution process with concrete numeric values. Preparation (`stage code-trace`) prepares enough material; teaching (`stage code-teach`) explains thoroughly following the "seven layers".
 
 ## Identification
 
@@ -13,6 +13,7 @@ Learning source code aims to **explain the details and principles thoroughly**: 
 ```
 # <project name> source
 - type: repo
+- genre: <technical (default) / other of the five genres>
 - goal: <what you want to understand, e.g. "the implementation of the W-TinyLFU eviction policy"; or "overall architecture">
 - level: <beginner / intermediate / advanced>
 - deadline: <YYYY-MM-DD or none>
@@ -34,16 +35,16 @@ For an archive snapshot (`vcs: archive`, no `.git`): copy the version line from 
 
 ## Workflow
 
-| Stage | Skill | Description |
+| Stage | Stage file | Description |
 |---|---|---|
-| Import | `study-init-repo` | Repository overview, repository map `_meta/map.md`, question route set by goal, unit stubs |
-| Prepare | `study-code-trace` | Once before each unit's teaching: trace code, find the principle's source, prepare material by the seven layers, list points checklist; status → `prepared` |
-| Preview | `study-preview` | |
-| Teach | `study-code-teach` | Explain each station thoroughly; when details at a station cannot be explained clearly, propose observation experiments at any time; at the end write the coverage checklist |
-| Teaching audit | `study-teach-audit` | After all teaching and before the quiz, independently spot-check coverage; if there are gaps, fill them with more teaching first |
-| Lab | `study-lab` | Observation experiments during teaching, and summary experiments at unit end; recommended, the user may skip |
-| Quiz | `study-quiz` | |
-| Consolidate | `study-notes` → `study-cards` → `study-cards-audit` | |
+| Import | `stage init-repo` | Repository overview, repository map `_meta/map.md`, question route set by goal, unit stubs |
+| Prepare | `stage code-trace` | Once before each unit's teaching: trace code, find the principle's source, prepare material by the seven layers, list points checklist; status → `prepared` |
+| Preview | `stage preview` | |
+| Teach | `stage code-teach` | Explain each station thoroughly; when details at a station cannot be explained clearly, propose observation experiments at any time; at the end write the coverage checklist |
+| Teaching audit | `stage teach-audit` | After all teaching and before the quiz, independently spot-check coverage; if there are gaps, fill them with more teaching first |
+| Lab | `stage lab` | Observation experiments during teaching, and summary experiments at unit end; recommended, the user may skip |
+| Quiz | `stage quiz` | |
+| Consolidate | `stage notes` → `stage cards` → `stage cards-audit` | |
 
 `u00-repo-map` is the first unit and studies the repository map itself (directory responsibilities, entry points, "where things are"); it does not need preparation (`Prep: not required`), and its status goes directly from `not-started` to `previewed`; teaching uses a tour style.
 
@@ -117,7 +118,7 @@ In the guide, stations use `## Station k` headings and the seven layers use bold
 - The standard for having "read" code (uniform definition): a line seen in `repo grep` output counts as read and can be cited as a single line `path:line`; before citing a range `path:start-end` or a code excerpt, you must have run `repo show` over the entire range. `check-refs` only checks whether paths and line numbers are valid, not whether they were read.
 - Batch verification: `studykit repo check-refs --source <material> --file <doc>`, checking each citation for path existence and whether the line number is in range; it can also check card files' `- source:` lines. It recognizes three citation forms: backticked `path:line`, backticked path-only `path` (checks only that the path exists; if the repository has a file ending with it, it counts as an abbreviation and does not report an error), and unbackticked `path:line`. A file name alone (such as `README`), extensionless identifiers, and wildcards are not citations. Fix all problems until it passes.
 - Before teaching, run `studykit repo status --source <material>`: when `drift` or `dirty_files` is not 0, remind the user "the working tree differs from the pinned commit; teaching still follows the pinned version".
-- History: `studykit repo history --source <material> --path <file> [--lines A-B]`. A shallow clone has only one commit, so "evolution" cannot be taught: write "no history, not checked" in the guide, and put "whether to run `git fetch --unshallow` to fetch history" in the report; `study` asks the user. Do not do it yourself, and do not wait for the user's answer inside fork skills.
+- History: `studykit repo history --source <material> --path <file> [--lines A-B]`. A shallow clone has only one commit, so "evolution" cannot be taught: write "no history, not checked" in the guide, and put "whether to run `git fetch --unshallow` to fetch history" in the report; `study` asks the user. Do not do it yourself, and do not wait for the user's answer inside isolated stages.
 
 ## Preview
 
@@ -128,7 +129,7 @@ In the guide, stations use `## Station k` headings and the seven layers use bold
 
 ## Teach
 
-Executed by `study-code-teach`; points come from each station's "Points" list in the guide. **The seven layers taught thoroughly at each station**: the first two are mandatory; the last five are taught as the station's actual content warrants; if there is nothing to teach, say "none in this station".
+Executed by `stage code-teach`; points come from each station's "Points" list in the guide. **The seven layers taught thoroughly at each station**: the first two are mandatory; the last five are taught as the station's actual content warrants; if there is nothing to teach, say "none in this station".
 1. **Purpose**: what problem this code solves, in one sentence.
 2. **Mechanism**: how it does it branch by branch, walking through a set of concrete inputs and a worked table; use ASCII diagrams for memory layout or state changes.
 3. **Why**: design motivation and constraints (performance, concurrency, memory, compatibility), based on comments, design docs, papers, and commit messages.
@@ -147,7 +148,7 @@ Question count is based on the number of core concepts (1–2 questions per core
 
 ## Notes
 
-Template `study-notes/templates/repo.md` (source reading notes): organize the seven-layer points by station, keep at least one worked table and the invariants, and mark confidence on design intent. Permanent notes state claims at the design-principle level, without line numbers.
+Template `references/templates/notes/repo.md` (source reading notes): organize the seven-layer points by station, keep at least one worked table and the invariants, and mark confidence on design intent. Permanent notes state claims at the design-principle level, without line numbers.
 
 ## Cards
 

@@ -18,8 +18,10 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import os
 import re
 import sys
+import tempfile
 
 from fsrs import Card, Rating, Scheduler, State
 
@@ -29,7 +31,7 @@ HEAD = re.compile(r"^## card (\S+)\s*$")
 META = re.compile(r"^- (\w+):\s*(.*?)\s*$")
 QA = re.compile(r"\*\*Q:\*\*\s*(.*?)\s*\*\*A:\*\*\s*(.*)", re.S)
 SCHED_KEYS = ("due", "stability", "difficulty", "reps", "lapses", "last_review")
-UNIT = re.compile(r"^(?:ch|u)\d{2}$")
+UNIT = re.compile(r"^(?:ch|u)\d{2,3}$")
 MASTERED_INTERVAL = 21  # days; a unit counts as "reviewed" (in long-term memory) only when all its cards reach this interval
 RATINGS = {0: Rating.Again, 1: Rating.Hard, 2: Rating.Good, 3: Rating.Easy}
 SCHEDULER = Scheduler(learning_steps=(), relearning_steps=(), enable_fuzzing=False)
@@ -190,8 +192,17 @@ def cmd_grade(args):
         idx = target["meta_idx"][key]
         tail = "\r" if lines[idx].endswith("\r") else ""
         lines[idx] = f"- {key}: {new[key]}{tail}"
-    with open(path, "w", encoding="utf-8", newline="") as f:  # preserve the file's existing newline style
-        f.write("\n".join(lines))
+    fd, tmp = tempfile.mkstemp(dir=str(path.parent), suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as f:  # preserve the file's existing newline style
+            f.write("\n".join(lines))
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
     emit({"id": args.id, **new}, indent=None)
 
 

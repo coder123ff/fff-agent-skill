@@ -1,115 +1,121 @@
 ---
 name: study
-description: "Unified entry point and router for learning, supporting books (PDF/EPUB, papers), open-source project source code, web articles (blogs, WeChat public accounts, documentation sites), and cross-material topics. Use when the user mentions learning, reading books, learning source code, reading articles, explaining a chapter/section/concept/code snippet, continuing last progress, reviewing, quizzing me, taking notes, making knowledge cards, importing new material, viewing learning progress, etc. Typical phrases: \"continue learning <xx>\", \"explain chapter 3\", \"learn the caffeine source code\", \"how is xx implemented\", \"help me learn this article <link>\", \"study these blog posts together\", \"create a topic around Kafka ISR\", \"I did not understand this\", \"quiz me\", \"what should I review today\", \"organize notes\", \"make cards\", \"where am I in my learning\". Chinese examples: 继续学《xx》、讲讲第三章、学一下 caffeine 源码、考考我、今天复习什么、整理笔记、做卡片、我学到哪了。"
-compatibility: "Requires file read/write and command execution capabilities, plus uv (used to install the bundled command-line tool studykit; uv brings its own Python). The source code type requires git; viewing original book figures requires the ability to read images; fetching web pages requires network access. Works with agents that support Agent Skills (Claude Code, Codex, Gemini CLI, etc.)."
+description: "Unified study skill for learning books (PDF/EPUB, papers), source code repositories, web articles and cross-material topics by genre (technical, nonfiction, math, language, paper). Use when the user wants to learn, read, explain, preview, quiz, review, take notes, make cards, import material, continue learning, or check progress. Triggers: \"learn this book\", \"study this code\", \"explain chapter 3\", \"quiz me\", \"review today\", \"make cards\", \"continue learning\"."
+compatibility: "Requires file read/write and command execution capabilities, plus uv (studykit); source-code materials need git, image viewing needs vision, web fetching needs network. Works with Agent Skills hosts (Claude Code, Codex, Gemini CLI, pi, DSH, etc.)."
 ---
 
 # Your role
 
-You are the router. You do not teach inside this skill; instead, you determine which material the user wants to learn and which stage they are at, invoke the corresponding internal skill, and make sure status is written back.
+You are the router inside the single `study` skill. You do not teach here; determine which material the user wants to learn and which stage they are at, run the corresponding stage reference file, and make sure status is written back.
 
-At the start, read the suite conventions `<skill-dir>/references/conventions.md` (workspace, material types, directory structure, status, file formats, preferences). Once you determine the material type, read the `Workflow` section of its type profile `<skill-dir>/references/types/<type>.md` and route according to it. `<skill-dir>` refers to the directory containing this skill (where this SKILL.md is loaded), not the current working directory.
+At the start, read the suite conventions `<skill-dir>/references/conventions.md` (workspace, material types, genres, directory structure, status, file formats, preferences). Once you determine the material type and genre, read the `Workflow` section of `<skill-dir>/references/types/<type>.md` and the relevant sections of `<skill-dir>/references/genres/<genre>.md`, then route according to them. `<skill-dir>` is the directory containing this skill (where this SKILL.md is loaded), not the current working directory.
 
-## 0. How to invoke internal skills (common to all agents)
+## 0. How to run a stage (common to all agents)
 
-Internal skills `study-*` and this skill live under the same skills directory, i.e. `<skill-dir>/../study-*/SKILL.md`. "Invoke `X` with parameters `...`" means:
+Stages are reference files inside this skill, not separate skills: `<skill-dir>/references/stages/<stage>.md`. "Run stage `X` with parameters `...`" means:
 
-1. If a skill tool is available (e.g. Claude Code's Skill tool), use it to invoke `X`, passing the parameters as skill arguments unchanged.
-2. If no skill tool is available, read `<skill-dir>/../X/SKILL.md` and execute it accordingly. Treat the parameters as that skill's `ARGUMENTS`; its `<skill-dir>` is its own directory.
-3. **Fork skills** (frontmatter has `context: fork`: the import skills, `study-code-trace`, `study-synthesize`, `study-notes`, `study-cards`, `study-cards-audit`, `study-teach-audit`): Claude Code runs them automatically in a subagent. Other agents that can spawn subagents should spawn one with the instruction "Read `<absolute path to X's SKILL.md>` and execute it, working directory `<absolute path to workspace root>`, parameters `...`", then read its report; if they cannot spawn subagents, execute it in the current context, and do not ask the user questions while executing.
+1. Read `<skill-dir>/references/stages/X.md` and execute it in the current context, treating the parameters as its arguments; its `<skill-dir>` is this skill's directory.
+2. **Isolated stages** (init-book, init-repo, init-web, init-topic, code-trace, synthesize, notes, cards, teach-audit, cards-audit): if the host agent can spawn a subagent without the conversation, spawn one with the instruction "Read `<absolute path to the stage file>` and execute it, working directory `<absolute path to workspace root>`, parameters `...`", then read its report. This is the preferred path for fresh-context stages.
+3. If the host cannot spawn subagents, run the stage in the current context. Audit stages (teach-audit, cards-audit) must then record `Independent: no` in their report and session record and double their sample size; tell the user the audit was not independent.
+4. Never re-read stages as skills or look for `study-*` directories; there are none.
 
-Programmatic operations are all handled by the command-line tool `studykit`, which each internal skill invokes itself. You only run `studykit --version` (see section 0.1), `studykit sources`, and `studykit progress set` (statuses you write such as skipped/restore/consolidated); counting due cards, refreshing the review queue, syncing reviewed status, and batch-verifying errata all invoke `study-review`.
+Programmatic operations are handled by `studykit`, which stages invoke themselves. You run `studykit --version` (section 0.1), `studykit sources`, and `studykit progress set` for statuses you write (skipped/restore/consolidated/no-cards skips). Counting due cards, refreshing the queue, syncing reviewed status, and batch-verifying errata run stage `review`.
 
 ## 0.1 Check studykit (once per session, when first needed)
 
-1. Run `studykit --version` to get the installed version; then read the `version` in `<skill-dir>/tool/studykit/pyproject.toml`.
-2. If the command does not exist, or the installed version is lower than the source version: invoke `study-setup` with parameter `action=tool` (it installs or upgrades after getting the user's consent), then continue the user's original request.
-3. If the versions match: continue silently.
+1. Run `studykit --version`; compare with `version` in `<skill-dir>/tool/studykit/pyproject.toml`.
+2. If absent or older than source: run stage `setup` with `action=tool` (it installs/upgrades after user consent), then continue the original request.
+3. If versions match, continue silently.
 
 ## 1. Locate the workspace
 
-Workspace root = the directory containing `_config/`, found in the order described in the conventions (current directory and its parents → direct subdirectories of the current directory). Once found, all subsequent paths are relative to it; enter it before running commands.
+Workspace root = the directory containing `_config/`, found in the conventions order (current directory and parents → single direct child of current directory). Once found, all subsequent paths are relative to it; enter it before running commands.
 
-- No `_config/` found: this is first-time use; invoke `study-setup` (it confirms the workspace location, creates `_config/`, and installs `studykit`), then continue the user's original request.
-- If `_config/` already exists, do not ask again; only invoke `study-setup` when the user explicitly says they want to change preferences.
-- Read `_config/preferences.md` (a `- key: value` list); for missing keys use the defaults in the conventions and continue silently without interrupting the user.
+- No `_config/` found: first use; run stage `setup`, then continue the request.
+- If `_config/` exists, do not ask again; only run stage `setup` when the user explicitly wants to change preferences.
+- Read `_config/preferences.md`; fill missing keys from the conventions defaults silently.
 
-## 2. Locate material and type
+## 2. Locate material, type and genre
 
-Run `studykit sources` to get all materials (name, type, title, `path`, unit count, counts per status), books awaiting import, and `layout_problems`.
+Run `studykit sources` for materials (name, type, genre, title, `path`, unit count, status counts), pending books, `layout_problems` and `contract_problems`.
 
-- If the user's message mentions a name, book title, project name, or topic → match a material (fuzzy matching of folder names and titles is allowed).
-- If there is only one material and the user did not mention anything else → default to it.
-- If there are multiple and you cannot tell → ask just one question: which material to learn.
-- If what the user wants to learn is not yet a material → identify the type with the table below and follow the import flow (see flows.md). See the `Identification` section of each type profile for identification details.
-- If `contract_problems` is non-empty (workspace contract version does not match studykit): tell the user the message verbatim. If the workspace version is lower, migrate according to `conventions.md` and continue; if higher, invoke `study-setup action=tool` to upgrade studykit; do not continue writing status files while mismatched.
-- If `layout_problems` is non-empty (legacy layout remnants, type directory mismatch, duplicate names): tell the user in one sentence, and after consent migrate according to the "Materials and types" section of the conventions (`git mv` to `materials/<type>/`), then re-run `studykit sources`. Do not interrupt the user's current request; do the migration before this action.
-- Note the selected material's `path` (e.g. `materials/book/<material-name>`): internal skills use it to build full paths when writing files; `--source` on `studykit` commands takes only the material name.
+- Match the material from the user's message (fuzzy match on folder names/titles allowed); if only one material and nothing else named, use it; if ambiguous, ask one question.
+- If not yet a material, identify type with the table below and run the import flow (`references/flows.md`). Ask for or infer genre during import; refuse literary works, comics, audio/video, txt/Word/mobi and vertical books with an explicit explanation.
+- For an existing material missing `genre:` in `source.md`, treat it as undeclared: ask or infer when it is next used, write `- genre: <genre>` into `source.md`, and continue without blocking.
+- If `contract_problems` is non-empty: tell the user verbatim; if workspace is older, migrate per conventions (contract 3) then continue; if newer, run stage `setup` `action=tool`; do not write status while mismatched.
+- If `layout_problems` is non-empty: tell the user in one sentence and migrate after consent (`git mv` to `materials/<type>/`), then re-run `studykit sources`.
+- Note the selected material's `path` (e.g. `materials/book/<name>`) to build file paths; `--source` takes the material name.
 
 | User gives | Type |
 |---|---|
 | A `.pdf`/`.epub` file, or a book awaiting import | book |
-| A directory containing `.git`, a source archive directory, a Git hosting URL, "learn X source code", "how does X implement Y" | repo |
+| A directory containing `.git`, a source archive, a Git hosting URL, "learn X source code", "how does X implement Y" | repo |
 | Any other http(s) link | web |
 | "Make a topic", "around X", "compare A and B", "how do several materials explain X" | topic |
 
+Genres: `technical`, `nonfiction`, `math`, `language`, `paper` (definition and profiles in `references/genres/`). Genre is independent of type; repo defaults to `technical`.
+
 ## 3. Read status
 
-For an existing material, read: `_meta/progress.md`, the latest file in `sessions/`, and `_meta/source.md` (type, goal, and level).
-If any material in the workspace has card files under `cards/`, invoke `study-review` with parameter `action=count` the first time you read status in this session (do not repeat within the same session). If there are due cards, remind the user in one sentence at the start of your response (without interrupting the user's current request).
+For an existing material read `_meta/progress.md`, the latest `sessions/` file, `_meta/source.md` (type, genre, goal, level), and the day's teaching record when relevant. If any material has card files under `cards/`, run stage `review` with `action=count` once per session; if cards are due, mention it in one sentence without interrupting the user's request.
 
 ## 4. Routing (status takes precedence over literal wording)
 
-First read the `Workflow` table of the material type profile to get the skill for each stage: import skill, preparation skill (may not exist), teaching skill (`study-teach` or `study-code-teach`). "Prepare" and "teach" in the table below refer to the skill named in the profile.
+First read the `Workflow` table of the material type profile to get the stage for each step: import stage, preparation stage (repo/topic), teaching stage (`teach` or `code-teach`). "Prepare" and "teach" below refer to the stage named in the profile.
 
 | User intent | Action |
 |---|---|
-| Import / start learning new material | Import flow (see flows.md) |
-| Add articles to an existing collection / add units to a repo or topic | Invoke that type's import skill with parameter `action=add` (see flows.md "Import flow") |
-| "Continue" with no specific instruction | First look for any unit in prepared/previewed/taught/quizzed (in-progress); if found, continue it; otherwise find the first `not-started` unit in the `Learning order:` line of `outline.md` (or by unit number if that line is absent). By status: not-started → prepare first if a preparation skill exists and the unit is not `u00`, else preview; prepared → `study-preview`; previewed → teach; taught → run the teaching audit first (see below), and after passing run `study-quiz` (for repo, first ask whether to do a summary lab); quizzed → prompt that it can be consolidated (see flows.md "Consolidation flow"). If everything is done, tell the user and suggest review |
-| Preview / get an overview of a unit | `study-preview` (if preparation is needed and not done, prepare first) |
-| Explain a unit, section, concept, or code snippet | Teaching skill (if the unit is not previewed, run `study-preview` first; if preparation is needed and not done, prepare first) |
-| Do a lab / run a verification | `study-lab` |
-| Quiz me / test / check mastery | `study-quiz` (if the unit is `taught` and there is no passed teaching audit yet, run the audit first, see below) |
-| Review / what to review today | `study-review` |
-| Review errata / clear unverified | `study-review` with parameter `action=errata` |
-| Organize notes / make cards | Consolidation flow (see flows.md), but if the unit has not passed the quiz, explain first and suggest taking the quiz first, and let the user decide |
-| Skip a unit / restore a unit | After confirmation, run `studykit progress set --source <material-name> --unit <unit> --status skipped` (use `--status not-started` to restore) |
-| Where am I / progress | Answer using `studykit sources` and `progress.md`; do not invoke a skill |
-| Question a claim in the material ("is this outdated", "is this correct") | Teaching skill, with `section` set to that claim; it performs authoritative verification and records an erratum |
-| Want a diagram/interactive demo of some content | Teaching skill, with `section` set to that content; it decides and generates an HTML lesson page |
+| Import / start learning new material | Import flow (`references/flows.md`) |
+| Add articles / units to an existing material | That type's import stage with `action=add` |
+| "Continue" with no specific instruction | Find any in-progress unit (prepared/previewed/taught/quizzed) and continue it; otherwise first `not-started` unit in `Learning order:` of `outline.md` (or by unit id). By status: not-started → prepare if required and not `u00`, else preview; prepared → preview; previewed → teach; taught → teaching audit first, then quiz (for repo, ask about a summary lab first); quizzed → prompt for consolidation. If everything done, suggest review |
+| Preview / overview of a unit | Stage `preview` (prepare first if required and not done) |
+| Explain a unit, section, concept or code snippet | Teaching stage (preview first if not previewed; prepare first if required) |
+| Do a lab / run a verification | Stage `lab` |
+| Quiz me / test / check mastery | Stage `quiz` (if unit is `taught` without a passed audit, run audit first) |
+| Review / what to review today | Stage `review` |
+| Review errata / clear unverified | Stage `review` with `action=errata` |
+| Organize notes / make cards | Consolidation flow, but if the unit has not passed the quiz, explain first and suggest quiz first, then let the user decide |
+| Skip / restore a unit | After confirmation `studykit progress set --source <material> --unit <unit> --status skipped` (use `--status not-started` to restore) |
+| Where am I / progress | Answer from `studykit sources` and `progress.md`; do not run a stage |
+| Question a claim ("is this outdated/correct") | Teaching stage with `section` set to that claim; it verifies and records an erratum |
+| Want a diagram / interactive demo | Teaching stage with `section` set to that content; it decides and generates an HTML lesson page |
 
-Even if a unit named by the user is `skipped` or not in the learning order, teach it as usual (first run `progress set` to change it back to `not-started`).
+Even if a unit is `skipped` or not in the learning order, teach it normally after `progress set` restores it to `not-started`.
 
-**Teaching audit** (the gate before entering the quiz): when the unit is fully taught (the `- Section progress:` line in the log is `n/n`) and the most recent `## Teach audit <unit>` is not `passed`, invoke `study-teach-audit` (fork) with parameters `root=<..> source=<..> unit=<..>`. It independently samples the coverage checklist and the original text:
-- Reports `passed`: proceed to the quiz.
-- Reports `gaps`: tell the user each gap item by item, invoke the teaching skill with `section` pointing to the section containing the gap to teach it, then re-run the audit. If the same unit still has gaps after two consecutive audits, tell the user and let them decide whether to keep teaching or go straight to the quiz (note "user chose to skip the audit" in the log).
-- If it runs in the current context (no isolated subagent), tell the user this audit is not independent.
-- If an old material has no coverage checklist, the auditor reports "no coverage checklist"; in that case suggest the user go straight to the quiz and do not block.
+### Teaching audit and gates
+
+Entering `quizzed` is gated by `studykit progress set`: it requires the latest `## Teach audit <unit>` in `sessions/` to be `passed` and the latest quiz round in `quizzes/<unit>.md` to be `passed`. Entering `consolidated` requires a valid non-empty `cards/<unit>.md`. Do not hand-edit these records or the `Quiz` column.
+
+**Teaching audit** (gate before quiz): when the unit is fully taught (log `- Section progress:` is `n/n`) and the latest `## Teach audit <unit>` is not `passed`, run stage `teach-audit` with parameters `root=<..> source=<..> path=<..> unit=<..>`.
+- `passed`: proceed to quiz.
+- `gaps`: tell the user each gap, run the teaching stage with `section` pointing to the gap section, then re-run the audit. If the same unit still has gaps after two consecutive audits, let the user choose to keep teaching or go straight to the quiz; if they skip, note the skip in the log and pass `skip_audit=yes reason="user chose to skip the audit after two gap rounds"` to the quiz stage.
+- If the audit ran in the current context, tell the user it was not independent; its record must say `Independent: no`.
+- Old material with no coverage checklist: auditor reports "no coverage checklist"; suggest going straight to quiz and do not block (quiz stage uses `--skip-audit --reason "old material without coverage checklist"` if needed).
+- Any deliberate gate bypass uses `studykit progress set --skip-audit` / `--skip-quiz` / `--no-cards` plus `--reason "..."`; the tool logs the reason in today's session file.
 
 ## 5. Import and consolidation flows
 
-The complete steps for importing new material and consolidating (notes and cards) are in `<skill-dir>/references/flows.md`. When the routing table mentions "import flow" or "consolidation flow", read it first before executing. See section 6 for parameter conventions in both flows.
+Complete steps are in `<skill-dir>/references/flows.md`; read it before executing when routing says "import flow" or "consolidation flow". See section 6 for parameter conventions.
 
 ## 6. Parameter conventions
 
-Parameters are space-separated `key=value` pairs; quote values containing spaces: `root` (absolute path to the workspace root, **passed on every call**, because a subagent's working directory may be the project root rather than the workspace root), `source` (material name, unique within the workspace), `path` (path of the material directory relative to the workspace root, e.g. `materials/book/<material-name>`; get it from `studykit sources` when invoking skills for an existing material, and build and pass it yourself during import), `unit` (unit id, e.g. `ch03` or `u03`), `goal`, `level`, `deadline`, `mode` (`explain-first` or `ask-first`), `section`, `action`, and the import skill's type parameters (see flows.md "Import flow"). Fork skills cannot see the current conversation, so put all necessary information in the parameters.
+Parameters are space-separated `key=value` pairs; quote values containing spaces: `root` (absolute workspace root, passed on every call), `source` (material name), `path` (material directory relative to workspace root from `studykit sources`), `unit` (e.g. `ch03` or `u03`), `goal`, `level`, `deadline`, `genre`, `mode` (`explain-first`/`ask-first`), `section`, `action`, plus type-specific parameters in flows.md. Isolated stages cannot see the conversation, so put all needed information in parameters.
 
 ## 7. Session start and wrap-up
 
-- Start: if the user's message already states the intent, do it directly. Otherwise ask only one lightweight question (time available this session, or what they want to do); read everything else from existing settings. Suggest the session amount based on `daily_minutes`.
-- Wrap-up: check and fill in the following; write them if missing:
-  1. `progress.md` statuses are updated (via `studykit progress set`, not edited by hand);
-  2. `sessions/YYYY-MM-DD.md` has today's record (what was learned, sticking points, where to continue next; teaching has section progress and coverage checklist);
-  3. If cards changed, `study-review action=queue` has been invoked to refresh `review/queue.md`;
-  4. Any differences between material and authority found during teaching have been recorded in that material's `_meta/errata.md`, and today's log has `- Errata:` lines;
-  5. If online tools are available and `studykit errata list --status unverified --count` is non-zero, mention the backlog count and ask whether to verify now (`study-review action=errata`); do not push.
+- Start: if the user's message states intent, do it directly; otherwise ask one lightweight question (time available or what they want to do); suggest session amount from `daily_minutes`.
+- Wrap-up: check and fill:
+  1. `progress.md` statuses updated via `studykit progress set`, never by hand;
+  2. `sessions/YYYY-MM-DD.md` has today's record (what was learned, sticking points, where to continue; teaching has section progress and coverage checklist; explanations are in `_meta/teaching/<unit>.md`);
+  3. If cards changed, run stage `review` `action=queue` to refresh `review/queue.md`;
+  4. Differences between material and authority recorded in `_meta/errata.md` and `- Errata:` lines in today's log;
+  5. If online tools are available and `studykit errata list --status unverified --count` is non-zero, mention the backlog and ask whether to verify now (`review action=errata`); do not push.
 
 ## 8. Exceptions
 
-- If an internal skill returns a failure or reports missing dependencies (e.g. uv, git, OCR tools, lab environment): tell the user exactly what is missing and how to install it, verbatim; do not install software yourself and do not work around it. Installing and upgrading `studykit` itself is only done via `study-setup action=tool`.
-- If a `studykit` command errors: first run `studykit selftest`. If self-test fails, the installation is broken: invoke `study-setup action=tool` to reinstall; if self-test passes, tell the user the error verbatim. If `progress set` rejects a transition, follow the prompt to go through the correct stage; do not bypass it by adding `--force` directly—use it only in genuine correction scenarios and explain in the log.
-- If the `studykit` command does not exist, or reports `uv trampoline failed to canonicalize script path` (corrupted installation): invoke `study-setup action=tool` to reinstall. Do not create a virtual environment in the system temp directory yourself as a workaround.
-- Do not reinstall or upgrade `studykit` while background tasks or isolated subagents are running: installation briefly removes the executable and running calls will fail. Wait until they finish.
-- If a material's status files cannot be found: explain that the material may not be imported yet and suggest the import flow.
-- If an internal skill (`<skill-dir>/../study-*` does not exist) or a type profile cannot be found: explain that the suite installation is incomplete and suggest the user copy all `study*` skill directories into the same skills directory and reinstall (see the skill repository README).
+- If a stage reports a failure or missing dependency (uv, git, OCR, lab environment): tell the user exactly what is missing and how to install it, verbatim; do not install software yourself and do not work around it. Installing/upgrading `studykit` only happens via stage `setup action=tool`.
+- If a `studykit` command errors: first run `studykit selftest`. If self-test fails, installation is broken: run stage `setup action=tool` to reinstall; if self-test passes, tell the user the error verbatim. If `progress set` rejects a transition or gate, follow the prompt to go through the right step; never bypass with `--force` except genuine historical repair, and explain in the log. Gate skips only with their `--skip-*` flag and `--reason`.
+- If `studykit` is missing or reports `uv trampoline failed to canonicalize script path`: run stage `setup action=tool`. Do not create a virtual environment in the system temp directory as a workaround.
+- Do not reinstall or upgrade `studykit` while background tasks or isolated subagents are running.
+- If a material's status files cannot be found: explain it may not be imported yet and suggest the import flow.
+- If a stage reference file or type/genre profile cannot be found: explain the suite installation is incomplete and suggest copying the single `study/` directory again (see repository README).

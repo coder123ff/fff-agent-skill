@@ -20,7 +20,7 @@ from markdown_it import MarkdownIt
 from .common import emit, source_dir, source_type, unit_file
 from .figures import IMG, KIND, PAGE, _caption
 
-NUMBERED = re.compile(r"^(\d+(?:\.\d+)+)\s+\S")
+NUMBERED = re.compile(r"^(\d+(?:\.\d+)*)[.、]?\s+\S")
 FOOTNOTE = re.compile(r"^[A-Z] [^\x00-\x7f]")  # Chinese page footnotes "A 详情请参考……"; ①-style items are lists
 MD_IMG = re.compile(r"!\[[^\]]*\]\([^)\s]+\)")  # web snapshots use standard Markdown images
 COMMENT = re.compile(r"^(?:<!--.*?-->\s*)+$", re.S)
@@ -63,6 +63,8 @@ def split_sections(text: str):
         end = bounds[k + 1][0] if k + 1 < len(bounds) else len(bl)
         nm = NUMBERED.match(title)
         level = nm.group(1).count(".") + 1 if nm else depth.get(start)
+        if nm and nm.group(1).isdigit():
+            level = 1
         sec = {"title": title, "level": level, "pages": [page] if page else [], "chars": 0, "figures": [], "tables": [],
                "listings": [], "code_blocks": 0, "md_tables": 0, "footnotes": 0, "images": 0}
         for kind, src, htitle, _lv in bl[start + 1: end]:

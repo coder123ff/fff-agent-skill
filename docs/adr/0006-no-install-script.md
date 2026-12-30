@@ -6,7 +6,7 @@ There is no install script. Users get the repository from git (or a release pack
 
 ## Considered Options
 
-- Keep `install.py` (inside the study skill): the script is inside the package being installed, so users must first get the skill directory to run it; once they have the directory, one copy command does the same job. Its integrity checks and studykit version prompt are covered by the runtime checks in `study/SKILL.md` and by `study-setup`. Rejected.
+- Keep `install.py` (inside the study skill): the script is inside the package being installed, so users must first get the skill directory to run it; once they have the directory, one copy command does the same job. Its integrity checks and studykit version prompt are covered by the runtime checks in `study/SKILL.md` and by the `setup` stage. Rejected.
 - Put the script at the repository top level, outside the distributed skills: avoids the chicken-and-egg problem but maintains a cross-platform script just for one copy command; rejected.
 
 ## Consequences

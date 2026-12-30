@@ -11,6 +11,7 @@ The user gives an http(s) link (not a Git repository URL and not pointing to a P
 ```
 # <collection title>
 - type: web
+- genre: <technical / nonfiction / math / language / paper>
 - goal: …
 - level: <beginner / intermediate / advanced>
 - deadline: <YYYY-MM-DD or none>
@@ -35,15 +36,15 @@ Metadata for each article is in `_meta/articles.md`:
 
 ## Workflow
 
-| Stage | Skill | Description |
+| Stage | Stage file | Description |
 |---|---|---|
-| Import | `study-init-web` | `action=new` creates a collection and adds the first article; `action=add` adds an article to a collection |
+| Import | `stage init-web` | `action=new` creates a collection and adds the first article; `action=add` adds an article to a collection |
 | Prepare | none | |
-| Preview | `study-preview` | Short version; after finishing go straight to teach without a separate session |
-| Teach | `study-teach` | Evaluate the author's claims after each section; at the end write the coverage checklist |
-| Teaching audit | `study-teach-audit` | After teaching and before the quiz, independently spot-check coverage |
-| Quiz | `study-quiz` | Short quiz |
-| Consolidate | `study-notes` → `study-cards` → `study-cards-audit` | Fewer cards than book |
+| Preview | `stage preview` | Short version; after finishing go straight to teach without a separate session |
+| Teach | `stage teach` | Evaluate the author's claims after each section; at the end write the coverage checklist |
+| Teaching audit | `stage teach-audit` | After teaching and before the quiz, independently spot-check coverage |
+| Quiz | `stage quiz` | Short quiz |
+| Consolidate | `stage notes` → `stage cards` → `stage cards-audit` | Fewer cards than book |
 
 ## Units and materials
 
@@ -78,7 +79,7 @@ Question count is based on the number of core concepts (1–2 questions per core
 
 ## Notes
 
-Template `study-notes/templates/web.md` (article notes).
+Template `references/templates/notes/web.md` (article notes).
 
 ## Cards
 

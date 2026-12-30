@@ -9,6 +9,7 @@ The user gives a `.pdf` or `.epub` file, or says "study this book", "this paper"
 ```
 # <book title>
 - type: book
+- genre: <technical / nonfiction / math / language / paper>
 - goal: <exam / work / interest, or free text>
 - level: <beginner / intermediate / advanced>
 - deadline: <YYYY-MM-DD or none>
@@ -23,16 +24,16 @@ The user gives a `.pdf` or `.epub` file, or says "study this book", "this paper"
 
 ## Workflow
 
-| Stage | Skill | Description |
+| Stage | Stage file | Description |
 |---|---|---|
-| Import | `study-init-book` | Extract chapter-split text, figure/listing index, outline, progress file, and inspectional reading |
+| Import | `stage init-book` | Extract chapter-split text, figure/listing index, outline, progress file, and inspectional reading |
 | Prepare | none | Status goes directly from `not-started` to `previewed` |
-| Preview | `study-preview` | |
-| Teach | `study-teach` | At the end write the coverage checklist `_meta/coverage/<unit>.md` |
-| Teaching audit | `study-teach-audit` | After all teaching and before the quiz, independently spot-check coverage; if there are gaps, fill them with more teaching first |
-| Lab | `study-lab` (optional) | When the book reaches content that can be verified hands-on (such as MySQL locks or JVM GC logs), do it if the user wants |
-| Quiz | `study-quiz` | |
-| Consolidate | `study-notes` → `study-cards` → `study-cards-audit` | |
+| Preview | `stage preview` | |
+| Teach | `stage teach` | At the end write the coverage checklist `_meta/coverage/<unit>.md` |
+| Teaching audit | `stage teach-audit` | After all teaching and before the quiz, independently spot-check coverage; if there are gaps, fill them with more teaching first |
+| Lab | `stage lab` (optional) | When the book reaches content that can be verified hands-on (such as MySQL locks or JVM GC logs), do it if the user wants |
+| Quiz | `stage quiz` | |
+| Consolidate | `stage notes` → `stage cards` → `stage cards-audit` | |
 
 ## Units and materials
 
@@ -69,7 +70,7 @@ Question count is based on the number of core concepts (1–2 questions per core
 
 ## Notes
 
-Template `study-notes/templates/book.md` (Cornell structure). Before writing content that comes from figures, view the original page.
+Template `references/templates/notes/book.md` (Cornell structure). Before writing content that comes from figures, view the original page.
 
 ## Cards
 

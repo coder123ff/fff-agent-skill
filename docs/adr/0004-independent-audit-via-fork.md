@@ -1,6 +1,8 @@
 # Independent teaching audits and card audits run in forked subagents
 
-The **teaching audit** (`study-teach-audit`) and card audit (`study-cards-audit`) run with `context: fork` in a subagent that does not share the conversation context, going back to the source independently instead of trusting the coverage checklist or cards produced by the writer. In environments without subagent support, they run in the current context and tell the user that this audit is not independent.
+> Status: partly superseded by [ADR 0007](0007-one-study-skill.md) (the `context: fork` mechanism and skill names); the independence principle and the no-subagent fallback remain.
+
+The **teaching audit** (`teach-audit` stage) and card audit (`cards-audit` stage) run in a subagent that does not share the conversation context, going back to the source independently instead of trusting the coverage checklist, teaching record or cards produced by the writer. In environments without subagent support, they run in the current context, write `Independent: no`, double their sample size, and tell the user that this audit is not independent.
 
 ## Considered Options
 

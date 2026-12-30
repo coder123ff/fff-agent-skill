@@ -1,6 +1,19 @@
 # Shared teaching rules
 
-Shared by `study-teach` (books, articles, topics) and `study-code-teach` (source code). The two skills' SKILL.md only cover their own preparation, sectioning, and type-specific teaching; follow this file for everything else.
+Shared by `stage teach` (books, articles, topics) and `stage code-teach` (source code). Those stage files only cover their own preparation, sectioning, and type-specific teaching; follow this file and the matching genre profile for everything else.
+
+## Teaching record (required, written before sending)
+
+Before you send any explanation to the learner, append it to `<material>/_meta/teaching/<unit>.md` (first line `# <unit> Teaching record`) using a block per explanation:
+
+```
+## Section k <title> / point n
+- Source: <citation>
+- Taught: YYYY-MM-DD
+<the explanation you are about to send, faithful to what the learner receives>
+```
+
+For repo use `Station k`. Write it **before** sending, not at wrap-up: the independent teaching audit reads this file to verify that checklist points marked `taught` were really taught and taught correctly. If a section is taught across multiple replies, append one block per reply. Skipped points have no block and are marked `skipped: reason` in the coverage checklist. Do not polish or rewrite past blocks later.
 
 ## Teaching principles
 
@@ -14,7 +27,7 @@ Shared by `study-teach` (books, articles, topics) and `study-code-teach` (source
 ## Modes and preferences
 
 - Mode: the `mode` parameter takes priority, then the "Mode" column of `progress.md`, and if neither exists, `explain-first`.
-- Preference `interaction`: `balanced` (default; mode follows the progress table), `interactive` (denser questions), `lecture-first` (teach each section thoroughly before asking). `language` defaults to `en`.
+- Preference `interaction`: `balanced` (default; mode follows the progress table), `interactive` (denser questions), `lecture-first` (teach each section thoroughly before asking). `language` defaults to the conversation language (`en` if unclear).
 
 ## Teaching loop (handle only one section per reply)
 
@@ -39,7 +52,8 @@ Shared by `study-teach` (books, articles, topics) and `study-code-teach` (source
 
 - Before each section, list all points of the section (where points come from: see the "Teach" section of the type profile). This list is for you; do not dump it on the user.
 - Before moving to the next section, check the list item by item. Fill in anything missed in the follow-up or summary; secondary content (footnotes unrelated to the main line, repeated examples) may be skipped, but tell the user in one sentence what was skipped. Record "points taught/points total".
-- At wrap-up, write each section's list into `<material>/_meta/coverage/<unit>.md` (format in conventions.md "Teaching coverage checklist"), each item labeled `taught` or `skipped: reason`, with its citation. This file is the basis for the independent audit (`study-teach-audit`); it must truthfully reflect what was actually taught and not be beautified afterward. When stopping midway, write the taught portion and complete it after resuming.
+- Write the explanation to `<material>/_meta/teaching/<unit>.md` **before sending it** (see "Teaching record" above).
+- At wrap-up, write each section's list into `<material>/_meta/coverage/<unit>.md` (format in conventions.md "Teaching coverage checklist"), each item labeled `taught` or `skipped: reason`, with its citation. This file and the teaching record are the basis for the independent audit (`stage teach-audit`); they must truthfully reflect what was actually taught and not be beautified afterward. When stopping midway, write the taught portion and complete it after resuming.
 
 ## Other rules
 
@@ -88,4 +102,4 @@ Source ranking, verification methods, and errata format and entry rules follow t
    - `- Sticking points: ...`
    - `- Next: ...`
    - When applicable: `- Errata: E03, E04`, `- Lesson page: lessons/...html`, `- Lab: labs/...`
-5. When all sections are taught, run `studykit progress set --source <material name> --unit <unit> --status taught`, and suggest a quiz next (the caller will arrange an independent teaching audit `study-teach-audit` first).
+5. When all sections are taught, run `studykit progress set --source <material name> --unit <unit> --status taught`, and suggest a quiz next (the caller will arrange an independent teaching audit `stage teach-audit` first). The audit reads `_meta/teaching/<unit>.md`, `_meta/coverage/<unit>.md`, the session log and the source; in a non-isolated context it records `Independent: no` and doubles its sample. Entering `quizzed` is gated on a passed audit and passed quiz record by `studykit progress set`.

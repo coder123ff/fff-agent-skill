@@ -6,9 +6,10 @@ PDFium's per-character coordinates are reliable, so we do our own layout here an
 
 Rules:
 - Take only characters inside the CropBox: hidden print information (such as encoded text outside the page bottom edge) leaves garbled lines;
-- Keep the same character drawn repeatedly at the same position (bold, stroke effects) only once; drop rotated text (sidebars) and count it;
+- Keep the same character drawn repeatedly at the same position (bold, stroke effects) only once; deskew slightly skewed pages by the median character angle, and drop truly rotated text (sidebars) and count it;
 - Use the height of the loose char box as the font size, not the PDF Tf size (many PDFs use text-matrix scaling and Tf stays 1);
 - Cluster by baseline into lines, assigning superscripts and subscripts to their line;
+- Detect a two-column page from a vertical gutter and lay out the left column before the right column;
 - Convert line-start indentation to spaces by "column width": CJK books use half a Han character width per column, Latin books use the median body character width;
   monospace lines (code) use their own character width, so a 4-space indent is 4 columns;
 - Within a line: insert a space when there is a visible gap between two characters (between CJK characters, only when the gap exceeds 1 character width),
@@ -48,10 +49,24 @@ class Char:
     wide: bool
 
 
+def expand_ligatures(s: str) -> str:
+    """Expand PDF ligature glyphs back into ordinary letters for searchability."""
+    return "".join(LIGATURES.get(c, c) for c in s)
+
+
+def _norm_angle(a: float) -> float:
+    a = math.fmod(a, 2 * math.pi)
+    if a > math.pi:
+        a -= 2 * math.pi
+    elif a < -math.pi:
+        a += 2 * math.pi
+    return a
+
+
 def _chars(page: pdfium.PdfPage, stats: dict) -> list[Char]:
     tp = page.get_textpage()
     left, bottom, right, top = page.get_cropbox()
-    out, seen = [], set()
+    raw_chars = []
     ox, oy = ctypes.c_double(), ctypes.c_double()
     try:
         for i in range(tp.count_chars()):
@@ -61,32 +76,50 @@ def _chars(page: pdfium.PdfPage, stats: dict) -> list[Char]:
             c = chr(code) if code < 0x110000 else "�"
             if c in SKIP:
                 continue
-            ang = raw.FPDFText_GetCharAngle(tp, i)
-            if ang > 0.01 and abs(ang - 2 * math.pi) > 0.01:
-                stats["rotated"] += 1
-                continue
+            ang = _norm_angle(float(raw.FPDFText_GetCharAngle(tp, i)))
             x0, b, x1, t = tp.get_charbox(i, loose=True)
             raw.FPDFText_GetCharOrigin(tp, i, ox, oy)
-            cx, cy = (x0 + x1) / 2, (b + t) / 2
-            if not (left - 1 <= cx <= right + 1 and bottom - 1 <= cy <= top + 1):
-                stats["outside"] += 1
-                continue
-            if c == "\x02":  # PDFium uses U+0002 for a line-end hyphen
-                c = "-"
-            c = LIGATURES.get(c, c)  # split ligatures back into ordinary letters for searchability
-            if ord(c) < 0x20 and c != "\t":
-                stats["control"] += 1
-                continue
-            if c.isspace() and c != "　":  # full-width space is typeset content (after figure numbers, headers); keep it
-                c = " "
-            key = (c, round(ox.value), round(oy.value))
-            if c != " " and key in seen:
-                stats["overprint"] += 1
-                continue
-            seen.add(key)
-            out.append(Char(c, ox.value, x1, oy.value, max(t - b, 0.1), bool(WIDE.match(c))))
+            raw_chars.append((c, x0, b, x1, t, ox.value, oy.value, ang))
     finally:
         tp.close()
+    upright = [r for r in raw_chars if abs(r[7]) <= 0.35]
+    skew = statistics.median([r[7] for r in upright]) if upright else 0.0
+    if abs(skew) < 0.005:
+        skew = 0.0
+    # A slight median rotation (a skewed scan) is corrected; characters rotated away from the page skew are sidebars.
+    cos_a, sin_a = math.cos(-skew), math.sin(-skew)
+    pcx, pcy = (left + right) / 2, (bottom + top) / 2
+    out, seen = [], set()
+    for c, x0, b, x1, t, x, y, ang in raw_chars:
+        if abs(ang) > 0.35 or abs(_norm_angle(ang - skew)) > 0.12:
+            stats["rotated"] += 1
+            continue
+        if c == "\x02":  # PDFium uses U+0002 for a line-end hyphen
+            c = "-"
+        c = LIGATURES.get(c, c)  # split ligatures back into ordinary letters for searchability
+        if ord(c) < 0x20 and c != "\t":
+            stats["control"] += 1
+            continue
+        if c.isspace() and c != "　":  # full-width space is typeset content (after figure numbers, headers); keep it
+            c = " "
+        if abs(skew) > 0.005:
+            dx, dy = x - pcx, y - pcy
+            x, y = pcx + dx * cos_a - dy * sin_a, pcy + dx * sin_a + dy * cos_a
+            w = max(x1 - x0, 0.4 * max(t - b, 0.1))
+            x1 = x + w * cos_a
+            cx = x + w * cos_a / 2
+            cy = y + max(t - b, 0.1) / 2
+        else:
+            cx, cy = (x0 + x1) / 2, (b + t) / 2
+        if not (left - 1 <= cx <= right + 1 and bottom - 1 <= cy <= top + 1):
+            stats["outside"] += 1
+            continue
+        key = (c, round(x), round(y))
+        if c != " " and key in seen:
+            stats["overprint"] += 1
+            continue
+        seen.add(key)
+        out.append(Char(c, x, x1, y, max(t - b, 0.1), bool(WIDE.match(c))))
     return out
 
 
@@ -212,11 +245,55 @@ def _space_between(line: list[Char], a: Char, b: Char) -> bool:
     return any(ch.c == " " and a.x < ch.x < b.x for ch in line)
 
 
-def page_layout(page: pdfium.PdfPage, stats: dict) -> tuple[str, list[int]]:
-    chars = _chars(page, stats)
-    if not chars:
-        return "", []
-    left = min(ch.x for ch in chars if ch.c != " ")
+def _column_split(chars: list[Char], page_width: float) -> tuple[list[Char], list[Char]] | None:
+    """Detect a two-column page from a vertical gutter with substantial text on both sides."""
+    solid = [ch for ch in chars if ch.c != " "]
+    if len(solid) < 20:
+        return None
+    intervals = sorted((ch.x, max(ch.x1, ch.x + 0.5)) for ch in solid)
+    merged: list[list[float]] = []
+    for a, b in intervals:
+        if merged and a <= merged[-1][1] + 0.6:
+            merged[-1][1] = max(merged[-1][1], b)
+        else:
+            merged.append([a, b])
+    if len(merged) < 2:
+        return None
+    minx, maxx = merged[0][0], merged[-1][1]
+    content_w = maxx - minx
+    sizes = sorted(ch.size for ch in solid)
+    med_size = sizes[len(sizes) // 2]
+    best = None
+    for i in range(len(merged) - 1):
+        gap = merged[i + 1][0] - merged[i][1]
+        if gap < max(8.0, 0.02 * page_width, 1.2 * med_size) or gap < 0.025 * content_w:
+            continue
+        mid = (merged[i][1] + merged[i + 1][0]) / 2
+        left = [ch for ch in solid if ch.x < mid]
+        right = [ch for ch in solid if ch.x >= mid]
+        if len(left) < 0.2 * len(solid) or len(right) < 0.2 * len(solid):
+            continue
+        if len({round(ch.y / max(ch.size, 1)) for ch in left}) < 4 or \
+                len({round(ch.y / max(ch.size, 1)) for ch in right}) < 4:
+            continue
+        ly0, ly1 = min(ch.y for ch in left), max(ch.y for ch in left)
+        ry0, ry1 = min(ch.y for ch in right), max(ch.y for ch in right)
+        overlap = min(ly1, ry1) - max(ly0, ry0)
+        if overlap <= 0.5 * min(ly1 - ly0, ry1 - ry0):
+            continue
+        if best is None or gap > best[0]:
+            best = (gap, mid)
+    if best is None:
+        return None
+    mid = best[1]
+    return [ch for ch in chars if ch.c == " " or ch.x < mid], [ch for ch in chars if ch.c != " " and ch.x >= mid]
+
+
+def _layout_lines(chars: list[Char]) -> tuple[list[str], list[int]]:
+    non_space = [ch for ch in chars if ch.c != " "]
+    if not non_space:
+        return [], []
+    left = min(ch.x for ch in non_space)
     lines = _lines(chars)
     cw = _col_width(lines)
     runs = _mono_runs(lines)
@@ -233,7 +310,22 @@ def page_layout(page: pdfium.PdfPage, stats: dict) -> tuple[str, list[int]]:
             mono_rows.append(len(out))
         out.append(_render_line(line, left, cw, run))
         prev_y, prev_size = y, size
-    return "\n".join(out), mono_rows
+    return out, mono_rows
+
+
+def page_layout(page: pdfium.PdfPage, stats: dict) -> tuple[str, list[int]]:
+    chars = _chars(page, stats)
+    if not chars:
+        return "", []
+    _left, _bottom, right, _top = page.get_cropbox()
+    split = _column_split(chars, max(right - _left, 1.0))
+    if split:
+        ll, lm = _layout_lines(split[0])
+        rl, rm = _layout_lines(split[1])
+        if ll and rl:
+            return "\n".join(ll + [""] + rl), lm + [len(ll) + 1 + m for m in rm]
+    lines, mono = _layout_lines(chars)
+    return "\n".join(lines), mono
 
 
 def _mono_runs(lines: list[list[Char]]) -> dict[int, tuple[float, float]]:
