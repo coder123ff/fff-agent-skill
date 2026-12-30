@@ -1,32 +1,45 @@
-name: Feature or idea
-description: Suggest a new skill, feature, or improvement
-labels: ["enhancement", "needs-triage"]
+name: Idea or feedback
+description: A change to an existing skill, grounded in a failure you saw. One change per issue.
+labels: [enhancement, needs-triage]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for the suggestion. Please explain the problem first, then the solution you have in mind.
-  - type: textarea
-    id: problem
+        Keep suggestions grounded in a real session: describe something that went wrong, not a hypothetical improvement.
+
+        Ideas are evaluated on two things:
+
+        1. **Observed failure**: it describes something that went wrong in a real session, not a hypothetical improvement.
+        2. **Fits the repo's scope**: it improves the study suite or this repo's documentation/tooling.
+  - type: checkboxes
+    id: before-filing
     attributes:
-      label: What problem are you trying to solve?
-      description: What is hard, missing, or confusing today?
+      label: Before filing
+      options:
+        - label: I've read the README, and this is about the study suite or this repo.
+          required: true
+        - label: This issue is about one problem.
+          required: true
+        - label: I searched open and closed issues for a duplicate.
+          required: true
+  - type: input
+    id: skill
+    attributes:
+      label: Skill
+      description: Which existing skill or tool this changes.
     validations:
       required: true
   - type: textarea
-    id: proposal
+    id: observed
     attributes:
-      label: Proposed solution or idea
-      description: Describe the skill, feature, or change you would like to see.
+      label: What went wrong
+      description: The real session where the skill fell short. What you ran, what it did, and why that was a problem. Include harness and model.
     validations:
       required: true
   - type: textarea
-    id: alternatives
+    id: change
     attributes:
-      label: Alternatives considered
-      description: Other approaches or workarounds you have tried.
-  - type: textarea
-    id: additional-context
-    attributes:
-      label: Additional context
-      description: Examples, references, or related issues.
+      label: Proposed change
+      description: The smallest change that fixes it. Describe it; don't paste a rewritten SKILL.md.
+    validations:
+      required: true

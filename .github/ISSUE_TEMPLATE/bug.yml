@@ -1,45 +1,60 @@
-name: Bug report
-description: Report a problem with a skill or tool in this repo
-labels: ["bug", "needs-triage"]
+name: Bug
+description: A skill did the wrong thing in a real session. One bug per issue.
+labels: [bug, needs-triage]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting a bug. Please include enough detail for someone to reproduce it.
-  - type: textarea
-    id: what-happened
+        Keep it short and put the repro first. If an agent wrote this for you, cut it down to the repro before you post.
+  - type: input
+    id: skill
     attributes:
-      label: What happened?
-      description: Describe the actual behaviour and what you expected instead.
-    validations:
-      required: true
-  - type: textarea
-    id: steps-to-reproduce
-    attributes:
-      label: Steps to reproduce
-      description: Exact steps, prompts, or commands that trigger the problem.
-      placeholder: |
-        1. ...
-        2. ...
-        3. ...
+      label: Skill
+      description: Which skill, e.g. `study-quiz`, `study-teach`.
     validations:
       required: true
   - type: input
-    id: affected-skill
+    id: version
     attributes:
-      label: Affected skill or tool
-      placeholder: e.g. study-quiz, studykit
+      label: Version or commit
+      description: The commit SHA you installed from. Many bugs are already fixed on `main`.
+      placeholder: e.g. f037784
+    validations:
+      required: true
+  - type: input
+    id: harness
+    attributes:
+      label: Harness and version
+      description: e.g. OpenCode 2.0, Claude Code 2.3.1, Codex CLI 0.40. Say how you installed the skills.
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: Model and effort
+      description: e.g. GPT-6.3 Astra, high effort. Roughly how full was the context when it happened?
+    validations:
+      required: true
   - type: textarea
-    id: environment
+    id: what-happened
     attributes:
-      label: Environment
-      description: Agent/client, OS, versions, and relevant logs.
-      placeholder: |
-        - Agent:
-        - OS:
-        - Version/commit:
+      label: What happened
+      description: The smallest steps that show the bug, and what the skill did. Paste the relevant part of the session.
+    validations:
+      required: true
   - type: textarea
-    id: additional-context
+    id: expected
     attributes:
-      label: Additional context
-      description: Logs, screenshots, related issues or links.
+      label: What you expected
+      description: What the skill should have done instead, and which line of the SKILL.md (if any) says so.
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: This issue is about one problem.
+          required: true
+        - label: I searched open and closed issues for a duplicate.
+          required: true
