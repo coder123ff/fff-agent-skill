@@ -1,0 +1,45 @@
+name: Bug report
+description: Report a problem with a skill or tool in this repo
+labels: ["bug", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. Please include enough detail for someone to reproduce it.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Describe the actual behaviour and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps-to-reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Exact steps, prompts, or commands that trigger the problem.
+      placeholder: |
+        1. ...
+        2. ...
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: affected-skill
+    attributes:
+      label: Affected skill or tool
+      placeholder: e.g. study-quiz, studykit
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Agent/client, OS, versions, and relevant logs.
+      placeholder: |
+        - Agent:
+        - OS:
+        - Version/commit:
+  - type: textarea
+    id: additional-context
+    attributes:
+      label: Additional context
+      description: Logs, screenshots, related issues or links.
